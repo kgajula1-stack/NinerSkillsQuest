@@ -83,6 +83,13 @@ formula and updates when recorded courses, experiences, or the goal change. Miss
 empty targets, and unavailable course data show guidance. This score is not a
 hiring probability or verified mastery. See the
 [issue #13 review notes](./docs/issue_details/issue-13-test-results.md).
+The dashboard lists matched and unrecorded targets, links to their suggestions,
+and shows a pathway from the most recently recorded course to an unrecorded
+target. The pathway is not a prerequisite sequence or readiness assessment.
+Use **Copy skills to clipboard** to copy the goal and recorded-skill summary.
+**Save and continue** moves from career goal to courses, skill review, and
+dashboard; add drafts to their lists first and confirm or discard a transcript
+preview before continuing.
 
 The itinerary uses the API's existing fixed demo student. Storage is scoped by
 student ID on the server; authenticated account selection remains future work.

@@ -20,6 +20,9 @@ import type { ItineraryRecommendation } from "./data/itineraryRecommendations";
 import { parseTranscriptPdf, type TranscriptCourseCandidate } from "./data/transcript";
 import "./style.css";
 
+const coursePathArrow = new URL("./assets/course-prerequisite.svg", import.meta.url).href;
+const readinessPathArrow = new URL("./assets/readiness-progression.svg", import.meta.url).href;
+
 function getApplicationRoot(): HTMLDivElement {
   const element = document.querySelector<HTMLDivElement>("#root");
   if (!element) {
@@ -50,6 +53,7 @@ const transcriptSelectedIds = new Set<string>();
 let transcriptMessage = "";
 let transcriptController: AbortController | null = null;
 let transcriptImporting = false;
+let copySkillsMessage = "";
 
 let experienceDraft: ExperienceInput = {
   title: "",
@@ -593,6 +597,12 @@ function render(focusTarget?: string): void {
     experienceState.skills.map((skill) => skill.id),
   );
   const skillComparison = compareTargetSkills(recordedSkillIds, careerGoal.targetProfile?.skillIds ?? null);
+  const recentCourse = state.completedCourses.at(-1);
+  const matchedSkills = skillComparison.matchedSkillIds.map((id) => skillsById.get(id)?.name ?? id);
+  const unmatchedSkills = skillComparison.unmatchedTargetSkillIds.map((id) => ({
+    id, name: skillsById.get(id)?.name ?? id,
+  }));
+  const nextTarget = unmatchedSkills.find((skill) => recommendationsForSkill(skill.id, state.completedCourseIds).length > 0);
   const readiness = calculateReadiness(
     recordedSkillIds,
     careerGoal.targetProfile?.skillIds ?? null,
@@ -1038,6 +1048,31 @@ function render(focusTarget?: string): void {
             </div>`}
         <p>Score = distinct matched target skills ÷ distinct target skills × 100, rounded to a whole percent. Repeated evidence counts once.</p>
         <p>This measures recorded skill coverage, not verified mastery or hiring probability. Self-reported itinerary completion does not increase this score.</p>
+        ${skillsReady && skillComparison.status === "ready" ? `
+          <div class="readiness-skill-columns">
+            <section aria-labelledby="dashboard-matches-title">
+              <h3 id="dashboard-matches-title">Recorded target skills</h3>
+              ${matchedSkills.length ? `<ul>${matchedSkills.map((name) => `<li>${escapeHtml(name)}</li>`).join("")}</ul>` : "<p>None recorded yet.</p>"}
+            </section>
+            <section aria-labelledby="dashboard-unmatched-title">
+              <h3 id="dashboard-unmatched-title">Target skills not recorded</h3>
+              ${unmatchedSkills.length ? `<ul>${unmatchedSkills.map((skill) => `<li><a href="#skill-review" data-missing-skill="${escapeHtml(skill.id)}">${escapeHtml(skill.name)}</a></li>`).join("")}</ul>` : "<p>All target skills are represented.</p>"}
+            </section>
+          </div>
+          <section aria-labelledby="pathway-title">
+            <h3 id="pathway-title">Suggested pathway</h3>
+            <div class="pathway-flow">
+              <div class="pathway-node"><span>Most recent course</span><strong>${recentCourse ? escapeHtml(recentCourse.code) : "None yet"}</strong><small>${recentCourse ? escapeHtml(recentCourse.skillIds.map((id) => skillsById.get(id)?.name ?? id).join(", ")) : "No course-mapped skills"}</small></div>
+              <img src="${coursePathArrow}" alt="" />
+              ${nextTarget ? `<a class="pathway-node" href="#skill-review" data-missing-skill="${escapeHtml(nextTarget.id)}"><span>Next unrecorded target</span><strong>${escapeHtml(nextTarget.name)}</strong></a>` : `<div class="pathway-node"><span>No unrecorded target with suggestions</span></div>`}
+              <img src="${readinessPathArrow}" alt="" />
+              <div class="pathway-node"><span>Readiness validation unavailable</span></div>
+            </div>
+            <p>This is not a course prerequisite sequence or a readiness assessment.</p>
+          </section>
+        ` : ""}
+        <button class="button button-secondary copy-skills-button" type="button" ${skillsReady ? "" : "disabled"}>Copy skills to clipboard</button>
+        ${copySkillsMessage ? `<p role="status">${escapeHtml(copySkillsMessage)}</p>` : ""}
         <a href="#skill-review">Review matched and unmatched skills</a>
       </section>
       <section class="feature-page" aria-labelledby="itinerary-title" ${activePage !== "dashboard" ? "hidden" : ""}>
@@ -1054,9 +1089,9 @@ function render(focusTarget?: string): void {
         <p role="status" aria-live="polite">${escapeHtml(itinerary.message ?? "")}</p>
         ${itinerary.failed || !itinerary.loaded ? `<button class="button button-secondary reload-itinerary" data-focus-target="reload-itinerary" type="button" ${itinerary.busy || legacyItineraryImporting ? "disabled" : ""}>Reload itinerary</button>` : ""}
       </div>
-      <button class="button button-primary save-button" type="button">
+      ${activePage !== "dashboard" ? `<button class="button button-primary save-button" type="button" ${state.isLoading || experienceState.isLoading || transcriptController || transcriptImporting || legacyExperienceImporting ? "disabled" : ""}>
         Save and continue →
-      </button>
+      </button><p class="disclaimer">Add course or experience drafts to the list before continuing.</p>` : ""}
 
       <p class="disclaimer">
         Coursework suggests exposure, not verified mastery. Course availability and
@@ -1481,6 +1516,34 @@ function render(focusTarget?: string): void {
     }
   });
 
+  root.querySelectorAll<HTMLAnchorElement>("[data-missing-skill]").forEach((link) => {
+    link.addEventListener("click", () => {
+      const skillId = link.dataset.missingSkill;
+      if (skillId) recommendationStore.setSelectedSkillId(skillId);
+    });
+  });
+
+  root.querySelector<HTMLButtonElement>(".copy-skills-button")?.addEventListener("click", async () => {
+    const goal = careerGoal.selectedRoadmap && careerGoal.selectedEmployer
+      ? `${careerGoal.selectedRoadmap.name} at ${careerGoal.selectedEmployer.name}` : "No career goal selected";
+    const recorded = recordedSkillIds.map((id) => skillsById.get(id)?.name ?? id);
+    const lines = [
+      `Career goal: ${goal}`,
+      `Recorded course and self-reported experience skills: ${recorded.join(", ") || "None recorded"}`,
+      `Recorded target skills: ${skillComparison.status === "ready" ? matchedSkills.join(", ") || "None" : "Unavailable"}`,
+      `Target skills not recorded: ${skillComparison.status === "ready" ? unmatchedSkills.map((skill) => skill.name).join(", ") || "None" : "Unavailable"}`,
+    ];
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard access is unavailable in this browser.");
+      await navigator.clipboard.writeText(lines.join("\n"));
+      copySkillsMessage = "Career goal and recorded skills copied to the clipboard.";
+    } catch (error) {
+      copySkillsMessage = `Could not copy skills: ${error instanceof Error ? error.message : "Clipboard access failed."}`;
+    }
+    render();
+    announce(copySkillsMessage);
+  });
+
   root.querySelector<HTMLSelectElement>("#career-roadmap")?.addEventListener("change", (event) => {
     const select = event.currentTarget;
     if (select instanceof HTMLSelectElement) {
@@ -1521,7 +1584,25 @@ function render(focusTarget?: string): void {
   });
 
   root.querySelector<HTMLButtonElement>(".save-button")?.addEventListener("click", () => {
-    announce(getSaveAnnouncementText(state, careerGoal));
+    if (activePage === "courses" && transcriptCandidates) {
+      transcriptMessage = "Confirm or discard the transcript review before continuing.";
+      render();
+      announce(transcriptMessage);
+      return;
+    }
+    if (state.persistenceMessage || experienceState.persistenceMessage || careerGoal.persistenceMessage || !experienceState.loaded) {
+      announce(careerGoal.persistenceMessage ?? getSaveAnnouncementText(state, careerGoal));
+      return;
+    }
+    const nextPage: Record<Exclude<AppPage, "dashboard">, AppPage> = {
+      "career-goal": "courses",
+      courses: "skill-review",
+      "skill-review": "dashboard",
+    };
+    if (activePage !== "dashboard") {
+      announce(`Continuing to ${nextPage[activePage].replace("-", " ")}.`);
+      window.location.hash = `#${nextPage[activePage]}`;
+    }
   });
 
   root.querySelector<HTMLButtonElement>(".sign-out-button")?.addEventListener("click", () => {
@@ -1534,6 +1615,7 @@ function render(focusTarget?: string): void {
     legacyItineraryIssues = [];
     selectedLegacyActivityIds.clear();
     legacyItineraryMessage = "";
+    copySkillsMessage = "";
     demoSessionStore.signOut();
   });
 }
