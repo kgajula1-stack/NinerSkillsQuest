@@ -16,6 +16,8 @@ export interface ExperienceState {
   experiences: Experience[];
   skills: Skill[];
   persistenceMessage: string | null;
+  isLoading: boolean;
+  loaded: boolean;
 }
 
 type Listener = (state: ExperienceState) => void;
@@ -66,13 +68,24 @@ export class ExperienceStore {
   private readonly listeners = new Set<Listener>();
   private readonly skillById: Map<string, Skill>;
   private readonly storage: StoragePort | null;
+  private readonly apiEnabled: boolean;
+  private readonly request: typeof fetch;
   private experiences: Experience[] = [];
   private persistenceMessage: string | null = null;
+  private isLoading = false;
+  private loaded = false;
 
-  constructor(storage?: StoragePort, skillCatalog: Skill[] = skills) {
+  constructor(storage?: StoragePort, skillCatalog: Skill[] = skills, request: typeof fetch = globalThis.fetch.bind(globalThis)) {
     this.skillById = new Map(skillCatalog.map((skill) => [skill.id, skill]));
-    this.storage = storage === undefined ? this.getBrowserStorage() : storage;
-    this.loadExperiences();
+    this.apiEnabled = storage === undefined && typeof window !== "undefined";
+    this.storage = storage ?? null;
+    this.request = request;
+    if (this.apiEnabled) {
+      void this.loadFromApi();
+    } else {
+      this.loadExperiences();
+      this.loaded = true;
+    }
   }
 
   getState(): ExperienceState {
@@ -96,6 +109,8 @@ export class ExperienceStore {
       })),
       skills: derivedSkills,
       persistenceMessage: this.persistenceMessage,
+      isLoading: this.isLoading,
+      loaded: this.loaded,
     };
   }
 
@@ -104,22 +119,33 @@ export class ExperienceStore {
     return () => this.listeners.delete(listener);
   }
 
-  addExperience(input: ExperienceInput): void {
+  addExperience(input: ExperienceInput, id: string = crypto.randomUUID()): Promise<boolean> {
     if (Object.keys(validateExperience(input, new Set(this.skillById.keys()))).length > 0) {
-      return;
+      this.persistenceMessage = "The experience contains invalid fields.";
+      this.notify();
+      return Promise.resolve(false);
+    }
+    if (this.apiEnabled) {
+      return this.saveThroughApi("/api/experiences", "POST", id, input);
     }
 
-    this.experiences = [...this.experiences, this.createExperience(crypto.randomUUID(), input)];
+    this.experiences = [...this.experiences, this.createExperience(id, input)];
     this.saveExperiences();
     this.notify();
+    return Promise.resolve(this.persistenceMessage === null);
   }
 
-  updateExperience(id: string, input: ExperienceInput): void {
+  updateExperience(id: string, input: ExperienceInput): Promise<boolean> {
     if (
       !this.experiences.some((experience) => experience.id === id) ||
       Object.keys(validateExperience(input, new Set(this.skillById.keys()))).length > 0
     ) {
-      return;
+      this.persistenceMessage = "The experience is unavailable or contains invalid fields.";
+      this.notify();
+      return Promise.resolve(false);
+    }
+    if (this.apiEnabled) {
+      return this.saveThroughApi(`/api/experiences/${encodeURIComponent(id)}`, "PUT", id, input);
     }
 
     this.experiences = this.experiences.map((experience) =>
@@ -127,16 +153,23 @@ export class ExperienceStore {
     );
     this.saveExperiences();
     this.notify();
+    return Promise.resolve(this.persistenceMessage === null);
   }
 
-  removeExperience(id: string): void {
+  removeExperience(id: string): Promise<boolean> {
     if (!this.experiences.some((experience) => experience.id === id)) {
-      return;
+      this.persistenceMessage = "The experience is no longer available.";
+      this.notify();
+      return Promise.resolve(false);
+    }
+    if (this.apiEnabled) {
+      return this.requestThroughApi(`/api/experiences/${encodeURIComponent(id)}`, { method: "DELETE" });
     }
 
     this.experiences = this.experiences.filter((experience) => experience.id !== id);
     this.saveExperiences();
     this.notify();
+    return Promise.resolve(this.persistenceMessage === null);
   }
 
   private createExperience(id: string, input: ExperienceInput): Experience {
@@ -154,13 +187,60 @@ export class ExperienceStore {
     };
   }
 
-  private getBrowserStorage(): StoragePort | null {
+  async loadFromApi(): Promise<boolean> {
+    return this.requestThroughApi("/api/experiences", undefined, true);
+  }
+
+  private saveThroughApi(url: string, method: "POST" | "PUT", id: string, input: ExperienceInput): Promise<boolean> {
+    return this.requestThroughApi(url, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...input, id }),
+    });
+  }
+
+  private async requestThroughApi(url: string, options?: RequestInit, loading = false): Promise<boolean> {
+    if (this.isLoading || (!loading && !this.loaded)) {
+      this.persistenceMessage = "Wait for experiences to load before changing them.";
+      this.notify();
+      return false;
+    }
+    this.isLoading = true;
+    this.notify();
     try {
-      return window.localStorage;
-    } catch {
-      this.persistenceMessage =
-        "Your experiences will work for this session, but browser storage is unavailable.";
-      return null;
+      const response = await this.request(url, options);
+      const body: unknown = await response.json();
+      if (!response.ok) {
+        throw new Error(isRecord(body) && typeof body.error === "string" ? body.error : "Experience request failed.");
+      }
+      if (!Array.isArray(body)) throw new Error("The experience API returned an invalid response.");
+      const experiences = body.map((value: unknown) => {
+        if (!isRecord(value) || typeof value.id !== "string" || typeof value.title !== "string"
+          || typeof value.type !== "string" || typeof value.description !== "string"
+          || (typeof value.portfolioUrl !== "string" && value.portfolioUrl !== null)
+          || !Array.isArray(value.skillIds) || !value.skillIds.every((id: unknown) => typeof id === "string")) {
+          throw new Error("The experience API returned an invalid response.");
+        }
+        const input = {
+          title: value.title, type: value.type, description: value.description,
+          portfolioUrl: value.portfolioUrl ?? "", skillIds: value.skillIds,
+        };
+        if (Object.keys(validateExperience(input, new Set(this.skillById.keys()))).length) {
+          throw new Error("The experience API returned an invalid response.");
+        }
+        return this.createExperience(value.id, input);
+      });
+      this.experiences = experiences;
+      this.loaded = true;
+      this.persistenceMessage = null;
+      return true;
+    } catch (error) {
+      this.loaded = false;
+      this.persistenceMessage = error instanceof Error ? error.message : "The experience request failed.";
+      return false;
+    } finally {
+      this.isLoading = false;
+      this.notify();
     }
   }
 

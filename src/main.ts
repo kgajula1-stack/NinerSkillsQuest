@@ -7,6 +7,7 @@ import { getRecommendationsForSkill } from "./data/recommendations";
 import { combineSkillIds, compareTargetSkills } from "./data/skillGap";
 import { recommendationStore } from "./state/recommendationStore";
 import { experienceStore, validateExperience } from "./state/experienceStore";
+import { readLegacyExperiences, type LegacyExperience } from "./state/legacyExperiences";
 import {
   experienceTypes,
   type ExperienceInput,
@@ -33,6 +34,12 @@ let searchQuery = "";
 let draftCourseId = "";
 let activeEntryTab: "course" | "experience" = "course";
 let editingExperienceId: string | null = null;
+let draftExperienceId: string | null = null;
+let legacyExperiences: LegacyExperience[] | null = null;
+let legacyExperienceIssues: string[] = [];
+const selectedLegacyExperienceIds = new Set<string>();
+let legacyExperienceMessage = "";
+let legacyExperienceImporting = false;
 let transcriptCandidates: TranscriptCourseCandidate[] | null = null;
 const transcriptSelectedIds = new Set<string>();
 let transcriptMessage = "";
@@ -96,7 +103,8 @@ function getSaveAnnouncementText(
   const courseMessage =
     courseState.persistenceMessage ??
     experienceState.persistenceMessage ??
-    `${courseState.completedCourses.length} course${courseState.completedCourses.length === 1 ? "" : "s"} and ${experienceState.experiences.length} experience${experienceState.experiences.length === 1 ? "" : "s"} saved locally.`;
+    (!experienceState.loaded || experienceState.isLoading ? "Experience data has not been confirmed." : null) ??
+    `${courseState.completedCourses.length} course${courseState.completedCourses.length === 1 ? "" : "s"} and ${experienceState.experiences.length} experience${experienceState.experiences.length === 1 ? "" : "s"} saved for the demo student.`;
 
   if (!careerGoal.selectedRoadmapId || !careerGoal.selectedEmployerId) {
     const goalPrompt = getCareerGoalAnnouncementText(careerGoal);
@@ -168,6 +176,7 @@ function renderTranscriptReview(): string {
 
 function resetExperienceDraft(): void {
   editingExperienceId = null;
+  draftExperienceId = null;
   experienceDraft = {
     title: "",
     type: "",
@@ -324,7 +333,7 @@ function renderExperienceForm(): string {
       </div>
 
       <div class="experience-form-actions">
-        <button class="button button-secondary" type="submit">
+        <button class="button button-secondary" type="submit" ${experienceStore.getState().isLoading || !experienceStore.getState().loaded || legacyExperienceImporting ? "disabled" : ""}>
           ${editingExperienceId ? "Save changes" : "Add project to list"}
         </button>
         ${
@@ -337,9 +346,45 @@ function renderExperienceForm(): string {
   `;
 }
 
+function renderLegacyExperienceReview(): string {
+  const state = experienceStore.getState();
+  const existing = new Set(state.experiences.map((experience) => experience.id));
+  return `
+    <section class="transcript-panel" aria-labelledby="legacy-experiences-title">
+      <h2 id="legacy-experiences-title">Import previous browser experiences</h2>
+      <p class="transcript-privacy">Demo data is shared. Do not import real personal information. Review each record before sending selected records to the demo database. The old browser data is not deleted.</p>
+      <button class="text-button" type="button" data-review-legacy-experiences ${legacyExperienceImporting ? "disabled" : ""}>Review browser records</button>
+      ${legacyExperienceMessage ? `<p role="status">${escapeHtml(legacyExperienceMessage)}</p>` : ""}
+      ${legacyExperienceIssues.map((issue) => `<p role="status">${escapeHtml(issue)}</p>`).join("")}
+      ${legacyExperiences ? `
+        ${legacyExperiences.length ? `<ul class="selected-list">
+          ${legacyExperiences.map((record, index) => {
+            const alreadySaved = existing.has(record.id);
+            return `<li class="selected-course"><div>
+              ${alreadySaved ? "" : `<label><input type="checkbox" data-legacy-experience="${escapeHtml(record.id)}" data-focus-target="legacy-experience-${index}" ${selectedLegacyExperienceIds.has(record.id) ? "checked" : ""} ${legacyExperienceImporting ? "disabled" : ""} /> `}
+              ${escapeHtml(record.input.title)} · ${escapeHtml(record.input.type)}${alreadySaved ? " — ID already in database" : "</label>"}
+              <p>${escapeHtml(record.source)}</p>
+              <p>${escapeHtml(record.input.description || "No description")}</p>
+              <p>${escapeHtml(record.input.portfolioUrl || "No portfolio link")}</p>
+              <p>Skills: ${record.input.skillIds.map((id) => escapeHtml(skillsById.get(id)?.name ?? id)).join(", ")}</p>
+            </div></li>`;
+          }).join("")}
+        </ul>` : `<p>No compatible browser experiences were found.</p>`}
+        <button class="button button-secondary" type="button" data-import-legacy-experiences ${legacyExperienceImporting || state.isLoading || !state.loaded || selectedLegacyExperienceIds.size === 0 ? "disabled" : ""}>${legacyExperienceImporting ? "Importing..." : "Import selected experiences"}</button>
+        <button class="text-button" type="button" data-discard-legacy-experiences ${legacyExperienceImporting ? "disabled" : ""}>Discard review</button>
+      ` : ""}
+    </section>
+  `;
+}
+
 function renderExperienceInventory(
   experienceState: ReturnType<typeof experienceStore.getState>,
 ): string {
+  if (!experienceState.loaded) {
+    return experienceState.isLoading
+      ? `<p role="status">Loading experiences...</p>`
+      : `<p role="status">Experiences are unavailable.</p><button class="text-button" type="button" data-reload-experiences>Reload experiences</button>`;
+  }
   if (experienceState.experiences.length === 0) {
     return `<p class="mapped-empty">No projects or experiences added yet.</p>`;
   }
@@ -378,12 +423,14 @@ function renderExperienceInventory(
                   type="button"
                   data-edit-experience="${escapeHtml(experience.id)}"
                   aria-label="Edit ${escapeHtml(experience.title)}"
+                  ${experienceState.isLoading || legacyExperienceImporting ? "disabled" : ""}
                 >Edit</button>
                 <button
                   class="text-button remove-button"
                   type="button"
                   data-remove-experience="${escapeHtml(experience.id)}"
                   aria-label="Remove ${escapeHtml(experience.title)}"
+                  ${experienceState.isLoading || legacyExperienceImporting ? "disabled" : ""}
                 >Remove</button>
               </div>
             </li>`,
@@ -476,6 +523,8 @@ function render(focusTarget?: string): void {
   const state = courseSelectionStore.getState();
   const careerGoal = careerGoalStore.getState();
   const experienceState = experienceStore.getState();
+  const skillsReady = !state.isLoading && !state.persistenceMessage
+    && experienceState.loaded && !experienceState.isLoading;
   const selectedIds = new Set(state.completedCourseIds);
   const availableCourses = courses.filter((course) => !selectedIds.has(course.id));
   const normalizedQuery = searchQuery.trim().toLowerCase();
@@ -846,6 +895,7 @@ function render(focusTarget?: string): void {
           `
           : `
       ${renderExperienceForm()}
+      ${renderLegacyExperienceReview()}
       <section class="added-items" aria-labelledby="experience-added-title">
         <h2 id="experience-added-title">Added items · ${experienceState.experiences.length}</h2>
         ${renderExperienceInventory(experienceState)}
@@ -862,7 +912,8 @@ function render(focusTarget?: string): void {
         aria-label="Skill comparison and recommendations"
         ${activePage !== "skill-review" ? "hidden" : ""}
       >
-      <section class="skill-gap" aria-labelledby="skill-gap-title" aria-live="polite">
+      ${!skillsReady ? `<p role="status">Recorded skills cannot be compared until courses and experiences are loaded. ${!experienceState.loaded && !experienceState.isLoading ? `<button class="text-button" type="button" data-reload-experiences>Reload experiences</button>` : ""}</p>` : ""}
+      <section class="skill-gap" aria-labelledby="skill-gap-title" aria-live="polite" ${skillsReady ? "" : "hidden"}>
         <h2 id="skill-gap-title">Compare your skills with your goal</h2>
         ${
           skillComparison.status === "missing-goal"
@@ -898,7 +949,7 @@ function render(focusTarget?: string): void {
       </section>
 
       ${
-        skillComparison.status === "ready" && recommendationState.availableSkillIds.length > 0
+        skillsReady && skillComparison.status === "ready" && recommendationState.availableSkillIds.length > 0
           ? `
             <section class="recommendations" aria-labelledby="recommendations-title">
               <h2 id="recommendations-title">Missing-skill recommendations</h2>
@@ -928,7 +979,7 @@ function render(focusTarget?: string): void {
               }
             </section>
           `
-          : skillComparison.status === "ready"
+          : skillsReady && skillComparison.status === "ready"
             ? `
               <section class="recommendations" aria-labelledby="recommendations-title">
                 <h2 id="recommendations-title">Missing-skill recommendations</h2>
@@ -942,7 +993,8 @@ function render(focusTarget?: string): void {
       <section class="feature-page readiness-summary" aria-labelledby="readiness-title" ${activePage !== "dashboard" ? "hidden" : ""}>
         <h2 id="readiness-title">Career readiness · recorded skill coverage</h2>
         ${careerGoal.targetProfile ? `<p>Selected goal: ${escapeHtml(careerGoal.selectedRoadmap?.name ?? "")} · ${escapeHtml(careerGoal.selectedEmployer?.name ?? "")}</p>` : ""}
-        ${state.isLoading ? `<p role="status">Loading recorded skills before calculating your score…</p>`
+        ${state.isLoading || experienceState.isLoading ? `<p role="status">Loading recorded skills before calculating your score…</p>`
+          : !experienceState.loaded ? `<p role="status">Readiness is unavailable because experiences could not be loaded. <button class="text-button" type="button" data-reload-experiences>Reload experiences</button></p>`
           : state.persistenceMessage ? `<p role="status">Readiness is unavailable because recorded courses could not be confirmed. Check that the API and database are running, then refresh.</p>`
           : readiness.status === "missing-goal" ? `<p>Choose a career roadmap and employer to see your readiness score. <a href="#career-goal">Choose your goal</a></p>`
           : readiness.status === "empty-target" ? `<p>This goal has no target skills yet. Choose another roadmap to see a readiness score. <a href="#career-goal">Change your goal</a></p>`
@@ -1013,6 +1065,9 @@ function render(focusTarget?: string): void {
 
   root.querySelector<HTMLButtonElement>(".reload-itinerary")?.addEventListener("click", () => {
     void itineraryStore.load();
+  });
+  root.querySelectorAll<HTMLButtonElement>("[data-reload-experiences]").forEach((button) => {
+    button.addEventListener("click", () => { void experienceStore.loadFromApi(); });
   });
   root.querySelectorAll<HTMLButtonElement>("[data-complete-activity]").forEach((button) => {
     button.addEventListener("click", async () => {
@@ -1184,7 +1239,7 @@ function render(focusTarget?: string): void {
     });
   });
 
-  root.querySelector<HTMLFormElement>("#experience-form")?.addEventListener("submit", (event) => {
+  root.querySelector<HTMLFormElement>("#experience-form")?.addEventListener("submit", async (event) => {
     event.preventDefault();
     experienceErrors = validateExperience(experienceDraft);
     if (Object.keys(experienceErrors).length > 0) {
@@ -1207,14 +1262,74 @@ function render(focusTarget?: string): void {
       ...experienceDraft,
       skillIds: [...experienceDraft.skillIds],
     };
-    resetExperienceDraft();
-    if (experienceId) {
-      experienceStore.updateExperience(experienceId, submittedExperience);
-      announce(`Updated ${title}.`);
+    draftExperienceId ??= crypto.randomUUID();
+    const saved = experienceId
+      ? await experienceStore.updateExperience(experienceId, submittedExperience)
+      : await experienceStore.addExperience(submittedExperience, draftExperienceId);
+    if (saved) {
+      resetExperienceDraft();
+      render("experience-title");
+      announce(experienceId ? `Updated ${title}.` : `Added ${title} as a self-reported experience.`);
     } else {
-      experienceStore.addExperience(submittedExperience);
-      announce(`Added ${title} as a self-reported experience.`);
+      announce(experienceStore.getState().persistenceMessage ?? "The experience could not be saved.");
     }
+  });
+
+  root.querySelector<HTMLButtonElement>("[data-review-legacy-experiences]")?.addEventListener("click", () => {
+    selectedLegacyExperienceIds.clear();
+    legacyExperienceMessage = "";
+    try {
+      const review = readLegacyExperiences(window.localStorage);
+      legacyExperiences = review.candidates;
+      legacyExperienceIssues = review.issues;
+    } catch {
+      legacyExperiences = null;
+      legacyExperienceIssues = ["Browser storage is unavailable; previous experiences could not be reviewed."];
+    }
+    render();
+  });
+
+  root.querySelectorAll<HTMLInputElement>("[data-legacy-experience]").forEach((input) => {
+    input.addEventListener("change", () => {
+      const id = input.dataset.legacyExperience;
+      if (!id) return;
+      if (input.checked) selectedLegacyExperienceIds.add(id);
+      else selectedLegacyExperienceIds.delete(id);
+      render(input.dataset.focusTarget);
+    });
+  });
+
+  root.querySelector<HTMLButtonElement>("[data-discard-legacy-experiences]")?.addEventListener("click", () => {
+    legacyExperiences = null;
+    legacyExperienceIssues = [];
+    selectedLegacyExperienceIds.clear();
+    legacyExperienceMessage = "Browser experience review discarded; nothing was imported.";
+    render();
+  });
+
+  root.querySelector<HTMLButtonElement>("[data-import-legacy-experiences]")?.addEventListener("click", async () => {
+    if (legacyExperienceImporting || !legacyExperiences || !selectedLegacyExperienceIds.size) return;
+    const selected = legacyExperiences.filter((record) => selectedLegacyExperienceIds.has(record.id));
+    legacyExperienceImporting = true;
+    legacyExperienceMessage = "";
+    render();
+    let imported = 0;
+    for (const record of selected) {
+      if (!(await experienceStore.addExperience(record.input, record.id))) {
+        legacyExperienceMessage = `${imported} experience(s) imported before an error: ${experienceStore.getState().persistenceMessage ?? "Save failed."} Review the remaining records and retry.`;
+        break;
+      }
+      selectedLegacyExperienceIds.delete(record.id);
+      imported += 1;
+    }
+    legacyExperienceImporting = false;
+    if (imported === selected.length) {
+      legacyExperiences = null;
+      legacyExperienceIssues = [];
+      legacyExperienceMessage = `${imported} experience(s) imported. Browser records were not deleted.`;
+    }
+    render();
+    announce(legacyExperienceMessage);
   });
 
   root.querySelectorAll<HTMLButtonElement>("[data-edit-experience]").forEach((button) => {
@@ -1241,7 +1356,7 @@ function render(focusTarget?: string): void {
   });
 
   root.querySelectorAll<HTMLButtonElement>("[data-remove-experience]").forEach((button) => {
-    button.addEventListener("click", () => {
+    button.addEventListener("click", async () => {
       const experienceId = button.dataset.removeExperience;
       const experience = experienceStore
         .getState()
@@ -1250,11 +1365,15 @@ function render(focusTarget?: string): void {
         return;
       }
 
-      if (editingExperienceId === experienceId) {
-        resetExperienceDraft();
+      if (await experienceStore.removeExperience(experienceId)) {
+        if (editingExperienceId === experienceId) {
+          resetExperienceDraft();
+          render();
+        }
+        announce(`Removed ${experience.title}.`);
+      } else {
+        announce(experienceStore.getState().persistenceMessage ?? "The experience could not be removed.");
       }
-      experienceStore.removeExperience(experienceId);
-      announce(`Removed ${experience.title}.`);
     });
   });
 
@@ -1319,6 +1438,10 @@ function render(focusTarget?: string): void {
 
   root.querySelector<HTMLButtonElement>(".sign-out-button")?.addEventListener("click", () => {
     clearTranscript();
+    legacyExperiences = null;
+    legacyExperienceIssues = [];
+    selectedLegacyExperienceIds.clear();
+    legacyExperienceMessage = "";
     demoSessionStore.signOut();
   });
 }

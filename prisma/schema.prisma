@@ -16,6 +16,7 @@ model Student {
   courseSelections StudentCourse[]
   careerGoal      StudentCareerGoal?
   itinerary       ItineraryActivity[]
+  experiences     StudentExperience[]
 
   @@map("students")
 }
@@ -40,6 +41,7 @@ model Skill {
   courseMaps    CourseSkill[]
   roadmapMaps   RoadmapSkill[]
   recommendations Recommendation[]
+  experiences     ExperienceSkill[]
 
   @@map("skills")
 }
@@ -144,4 +146,30 @@ model ItineraryActivity {
   @@id([studentId, recommendationId])
   @@index([recommendationId])
   @@map("itinerary_activities")
+}
+
+model StudentExperience {
+  id           String            @id @default(uuid()) @db.Uuid
+  studentId    String            @db.Uuid
+  title        String
+  type         String
+  description  String
+  portfolioUrl String?
+  createdAt    DateTime          @default(now())
+  student      Student           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  skillMappings ExperienceSkill[]
+
+  @@index([studentId])
+  @@map("student_experiences")
+}
+
+model ExperienceSkill {
+  experienceId String            @db.Uuid
+  skillId      String
+  experience   StudentExperience @relation(fields: [experienceId], references: [id], onDelete: Cascade)
+  skill        Skill             @relation(fields: [skillId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@id([experienceId, skillId])
+  @@index([skillId])
+  @@map("experience_skills")
 }
