@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { skills } from "../src/data/catalog";
 import { ExperienceStore, validateExperience } from "../src/state/experienceStore";
+import { readLegacyExperiences } from "../src/state/legacyExperiences";
 import { experienceTypes, type ExperienceInput } from "../src/types";
 
 function createStorage(initialValue: string | null = null) {
@@ -25,6 +26,8 @@ const validExperience: ExperienceInput = {
 };
 
 describe("experience state", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it("uses the approved experience type options", () => {
     expect(experienceTypes).toEqual([
       "Project",
@@ -151,5 +154,68 @@ describe("experience state", () => {
     writeFailureStore.addExperience(validExperience);
     expect(writeFailureStore.getState().experiences).toHaveLength(1);
     expect(writeFailureStore.getState().persistenceMessage).toMatch(/could not be saved/i);
+  });
+
+  it("loads database experiences, preserves failed saves, and retries with the same ID", async () => {
+    const id = "4936c053-1dc4-4198-9011-564009ce5fd0";
+    const record = { id, ...validExperience };
+    const request = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify([])))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: "Save failed" }), { status: 500 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify([])))
+      .mockResolvedValueOnce(new Response(JSON.stringify([record])))
+      .mockResolvedValueOnce(new Response(JSON.stringify([record])));
+    vi.stubGlobal("window", {});
+    const store = new ExperienceStore(undefined, skills, request);
+    await vi.waitFor(() => expect(store.getState().loaded).toBe(true));
+    expect(await store.addExperience(validExperience, id)).toBe(false);
+    expect(store.getState().persistenceMessage).toBe("Save failed");
+    expect(store.getState().experiences).toEqual([]);
+    expect(store.getState().loaded).toBe(false);
+    expect(await store.loadFromApi()).toBe(true);
+    expect(await store.addExperience(validExperience, id)).toBe(true);
+    expect(store.getState().skills.map((skill) => skill.id)).toEqual(["java", "communication"]);
+    const reopened = new ExperienceStore(undefined, skills, request);
+    await vi.waitFor(() => expect(reopened.getState().loaded).toBe(true));
+    expect(reopened.getState().experiences[0].id).toBe(id);
+    expect(JSON.parse(String(request.mock.calls[1][1]?.body)).id).toBe(id);
+    expect(JSON.parse(String(request.mock.calls[3][1]?.body)).id).toBe(id);
+  });
+
+  it("keeps experiences unavailable when the API fails to load", async () => {
+    vi.stubGlobal("window", {});
+    const request = vi.fn<typeof fetch>().mockRejectedValue(new Error("offline"));
+    const store = new ExperienceStore(undefined, skills, request);
+    await vi.waitFor(() => expect(store.getState().isLoading).toBe(false));
+    expect(store.getState().loaded).toBe(false);
+    expect(store.getState().persistenceMessage).toBe("offline");
+  });
+
+  it("uses the global receiver for the browser's default fetch", async () => {
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("fetch", function (this: unknown) {
+      if (this !== globalThis) throw new Error("Illegal invocation");
+      return Promise.resolve(new Response("[]"));
+    });
+    const store = new ExperienceStore();
+    await vi.waitFor(() => expect(store.getState().isLoading).toBe(false));
+    expect(store.getState().loaded).toBe(true);
+  });
+
+  it("previews compatible legacy records without modifying browser storage", () => {
+    const id = "4936c053-1dc4-4198-9011-564009ce5fd0";
+    const entries: Record<string, string> = {
+      "niner-skills-quest.custom-experiences": JSON.stringify([
+        { id, title: "Demo job", type: "Employment", skillIds: ["java"] },
+        { id: "invalid", title: "Bad entry", type: "Project", skillIds: ["java"] },
+      ]),
+    };
+    const result = readLegacyExperiences({ getItem: (key) => entries[key] ?? null });
+    expect(result.candidates).toEqual([{
+      id, source: "Older browser experiences",
+      input: { title: "Demo job", type: "Work Experience", description: "", portfolioUrl: "", skillIds: ["java"] },
+    }]);
+    expect(result.issues).toEqual([expect.stringMatching(/1 invalid or duplicate/)]);
+    expect(JSON.parse(entries["niner-skills-quest.custom-experiences"])).toHaveLength(2);
   });
 });

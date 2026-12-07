@@ -8,6 +8,7 @@ database and a new Supabase development database have both been verified. The
 committed migration and illustrative catalog seed are applied in Supabase; an
 API smoke test verified add, duplicate and invalid-course rejection, retrieval
 after an API restart, removal, and cleanup of its temporary student.
+That historical verification did not include the later experience migration.
 
 The Supabase verification transferred schema and illustrative seed data only;
 it did not copy local course selections. Teammate access remains unverified.
@@ -33,6 +34,7 @@ These records are seeded from the existing files in `src/data/`.
 - Student profile
 - Completed course selections
 - Current career goal
+- Self-reported project and experience entries and their skill mappings
 
 ### Derived data
 
@@ -47,9 +49,14 @@ Search text, draft course selection, selected recommendation UI state,
 accessibility announcements, temporary messages, and the local demo sign-in
 state are not database entities. The demo sign-in is not real authentication.
 
-Project/Experience entries and career-goal selections are stored in browser
-`localStorage`, not PostgreSQL. Experience skill IDs are combined with
-course-derived skill IDs by the application when calculating skill matches.
+Project/Experience entries are stored for the shared demo student in PostgreSQL.
+Career-goal selections remain in browser `localStorage`. Experience skill IDs
+are combined with course-derived skill IDs when calculating skill matches.
+Older browser entries are imported only after explicit review and confirmation,
+and their browser copies are left intact. The experience tables enable RLS
+without Data API policies and revoke Data API role grants; the server's database
+role must have appropriate privileged access. This does not provide user
+authentication or make the shared demo suitable for real personal data.
 
 ## Entity and attribute model
 

@@ -98,7 +98,7 @@ for acceptance coverage, database testing, and the manual review checklist.
 Select **Start local demo** to open the prototype. This is a browser-local demo
 session, not identity verification or authentication. Use sample information
 only. Sign out to return to the start screen; course and goal data remain in
-this browser and are not isolated by a real account.
+the shared demo database or this browser and are not isolated by a real account.
 
 Search the supported demo courses by code or title, choose a result, and select
 **Add course**. Remove individual selections at any time. With the API and
@@ -124,8 +124,10 @@ course IDs are saved.
 The course-entry screen follows the supplied Figma course panel. The project or
 experience tab supports adding, viewing, editing, and removing self-reported
 entries. Their supported skills are combined with course skills in Skill
-Review. Project and experience entries are saved in browser `localStorage`, not
-in PostgreSQL.
+Review. Project and experience entries are saved for the shared demo student
+in PostgreSQL. Existing browser-only records can be reviewed and selectively
+imported from the experience tab; importing does not delete the browser copy.
+Apply the committed migrations before starting the API.
 
 ## Assignment evidence
 
