@@ -86,8 +86,11 @@ hiring probability or verified mastery. See the
 
 The itinerary uses the API's existing fixed demo student. Storage is scoped by
 student ID on the server; authenticated account selection remains future work.
-Project suggestions are illustrative adapters while project recommendations are
-developed separately. Project links open supporting learning material.
+Recommendations include illustrative courses, project ideas, and learning
+resources; completed catalog courses are excluded from new suggestions.
+On the Dashboard, review previous browser itinerary entries and explicitly
+select which to import. Browser data is not deleted. Run the database seed
+after updating to add the new recommendation records.
 
 Run `npm run test:itinerary` for the HTTP tests with an in-memory database adapter.
 See [issue #9 review and verification](./docs/issue_details/issue-9-test-results.md)

@@ -19,7 +19,7 @@ export class ItineraryStore {
   };
   private listeners = new Set<() => void>();
 
-  constructor(private readonly request: typeof fetch = fetch) {}
+  constructor(private readonly request: typeof fetch = globalThis.fetch.bind(globalThis)) {}
 
   getState(): ItineraryState {
     return {

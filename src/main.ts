@@ -3,7 +3,6 @@ import { careerRoadmaps, employerProfiles } from "./data/careerGoals";
 import { careerGoalStore } from "./state/careerGoalStore";
 import { courseSelectionStore } from "./state/courseSelectionStore";
 import { demoSessionStore } from "./state/demoSessionStore";
-import { getRecommendationsForSkill } from "./data/recommendations";
 import { combineSkillIds, compareTargetSkills } from "./data/skillGap";
 import { recommendationStore } from "./state/recommendationStore";
 import { experienceStore, validateExperience } from "./state/experienceStore";
@@ -15,7 +14,8 @@ import {
 } from "./types";
 import { calculateReadiness } from "./data/readiness";
 import { itineraryStore } from "./state/itineraryStore";
-import { itineraryRecommendations, activityTypeLabels } from "./data/itineraryRecommendations";
+import { readLegacyItinerary } from "./state/legacyItinerary";
+import { itineraryRecommendations, recommendationsForSkill, activityTypeLabels } from "./data/itineraryRecommendations";
 import type { ItineraryRecommendation } from "./data/itineraryRecommendations";
 import { parseTranscriptPdf, type TranscriptCourseCandidate } from "./data/transcript";
 import "./style.css";
@@ -40,6 +40,11 @@ let legacyExperienceIssues: string[] = [];
 const selectedLegacyExperienceIds = new Set<string>();
 let legacyExperienceMessage = "";
 let legacyExperienceImporting = false;
+let legacyItinerary: ItineraryRecommendation[] | null = null;
+let legacyItineraryIssues: string[] = [];
+let legacyItineraryMessage = "";
+let legacyItineraryImporting = false;
+const selectedLegacyActivityIds = new Set<string>();
 let transcriptCandidates: TranscriptCourseCandidate[] | null = null;
 const transcriptSelectedIds = new Set<string>();
 let transcriptMessage = "";
@@ -447,9 +452,11 @@ function renderActivity(activity: ItineraryRecommendation, saved: boolean): stri
   const completed = itinerary.activities.find((item) => item.id === activity.id)?.completed ?? false;
   const index = itinerary.activities.findIndex((item) => item.id === activity.id);
   const next = itinerary.activities.find((item) => !item.completed);
+  const course = courses.find((item) => activity.id === `course:${item.id}`);
+  const skillNames = (course?.skillIds ?? [activity.skillId]).map((id) => skillsById.get(id)?.name ?? id).join(", ");
   return `<li class="itinerary-activity ${saved && completed ? "is-complete" : ""}">
     <div><h3>${escapeHtml(activity.title)}</h3>
-      <p>${activityTypeLabels[activity.type]} · ${escapeHtml(skillsById.get(activity.skillId)?.name ?? activity.skillId)}</p>
+      <p>${activityTypeLabels[activity.type]} · ${escapeHtml(skillNames)}</p>
       ${saved ? `<p class="activity-status">${completed ? "Complete" : "Incomplete"}</p>` : ""}
       ${saved && next?.id === activity.id ? `<p class="activity-status">Next activity</p>` : ""}
       ${activity.url ? `<a href="${escapeHtml(activity.url)}" target="_blank" rel="noreferrer">Open resource<span class="sr-only"> for ${escapeHtml(activity.title)}</span></a>` : "<p>No resource link available.</p>"}
@@ -457,24 +464,51 @@ function renderActivity(activity: ItineraryRecommendation, saved: boolean): stri
     ${saved && itinerary.activities.length > 1 ? `<div class="activity-order-controls">
       <button class="button button-secondary" type="button" data-move-activity="${escapeHtml(activity.id)}" data-direction="-1"
         data-focus-target="earlier-activity-${actionId}" aria-label="Move ${escapeHtml(activity.title)} earlier"
-        ${itinerary.busy || index === 0 ? "disabled" : ""}>Move earlier</button>
+        ${itinerary.busy || legacyItineraryImporting || index === 0 ? "disabled" : ""}>Move earlier</button>
       <button class="button button-secondary" type="button" data-move-activity="${escapeHtml(activity.id)}" data-direction="1"
         data-focus-target="later-activity-${actionId}" aria-label="Move ${escapeHtml(activity.title)} later"
-        ${itinerary.busy || index === itinerary.activities.length - 1 ? "disabled" : ""}>Move later</button>
+        ${itinerary.busy || legacyItineraryImporting || index === itinerary.activities.length - 1 ? "disabled" : ""}>Move later</button>
     </div>` : ""}
     ${saved ? `<button class="button button-secondary" type="button"
       data-complete-activity="${escapeHtml(activity.id)}" data-completed="${!completed}"
       data-focus-target="complete-activity-${actionId}"
       aria-label="Mark ${escapeHtml(activity.title)} ${completed ? "incomplete" : "complete"}"
-      ${itinerary.busy ? "disabled" : ""}>Mark ${completed ? "incomplete" : "complete"}</button>` : ""}
+      ${itinerary.busy || legacyItineraryImporting ? "disabled" : ""}>Mark ${completed ? "incomplete" : "complete"}</button>` : ""}
     <button class="button button-secondary" type="button"
       ${saved ? 'data-remove-activity' : 'data-save-activity'}="${escapeHtml(activity.id)}"
       data-focus-target="${saved ? 'remove' : 'save'}-activity-${actionId}"
       aria-label="${saved ? 'Remove' : 'Save'} ${escapeHtml(activity.title)}"
-      ${itinerary.busy || (!saved && (!itinerary.loaded || alreadySaved)) ? "disabled" : ""}>
+      ${itinerary.busy || legacyItineraryImporting || (!saved && (!itinerary.loaded || alreadySaved)) ? "disabled" : ""}>
       ${saved ? "Remove" : alreadySaved ? "Saved" : "Save to itinerary"}
     </button>
   </li>`;
+}
+
+function renderLegacyItineraryReview(): string {
+  const state = itineraryStore.getState();
+  const existing = new Set(state.activities.map((activity) => activity.id));
+  return `<section class="transcript-panel" aria-labelledby="legacy-itinerary-title">
+    <h2 id="legacy-itinerary-title">Import previous browser itinerary</h2>
+    <p>Demo data is shared. Review and select activities before importing them to the demo database. Browser data is not deleted.</p>
+    <button class="text-button" type="button" data-review-legacy-itinerary ${legacyItineraryImporting ? "disabled" : ""}>Review browser itinerary</button>
+    ${legacyItineraryMessage ? `<p role="status">${escapeHtml(legacyItineraryMessage)}</p>` : ""}
+    ${legacyItineraryIssues.map((issue) => `<p role="status">${escapeHtml(issue)}</p>`).join("")}
+    ${legacyItinerary ? `
+      ${legacyItinerary.length ? `<ul class="selected-list">${legacyItinerary.map((activity, index) => {
+        const saved = existing.has(activity.id);
+        const course = courses.find((item) => activity.id === `course:${item.id}`);
+        const skillNames = (course?.skillIds ?? [activity.skillId]).map((id) => skillsById.get(id)?.name ?? id).join(", ");
+        return `<li class="selected-course"><div>
+          ${saved ? "" : `<label><input type="checkbox" data-legacy-activity="${escapeHtml(activity.id)}" data-focus-target="legacy-activity-${index}" ${selectedLegacyActivityIds.has(activity.id) ? "checked" : ""} ${legacyItineraryImporting ? "disabled" : ""} /> `}
+          ${escapeHtml(activity.title)} · ${activityTypeLabels[activity.type]}${saved ? " — already saved" : "</label>"}
+          <p>Skills: ${escapeHtml(skillNames)}</p>
+          <p>${escapeHtml(activity.url || "No resource link")}</p>
+        </div></li>`;
+      }).join("")}</ul>` : "<p>No compatible browser activities were found.</p>"}
+      <button class="button button-secondary" type="button" data-import-legacy-itinerary ${legacyItineraryImporting || state.busy || !state.loaded || !selectedLegacyActivityIds.size ? "disabled" : ""}>${legacyItineraryImporting ? "Importing..." : "Import selected activities"}</button>
+      <button class="text-button" type="button" data-discard-legacy-itinerary ${legacyItineraryImporting ? "disabled" : ""}>Discard review</button>
+    ` : ""}
+  </section>`;
 }
 
 function render(focusTarget?: string): void {
@@ -566,8 +600,8 @@ function render(focusTarget?: string): void {
   recommendationStore.setMissingSkillIds(skillComparison.unmatchedTargetSkillIds);
   const recommendationState = recommendationStore.getState();
   const selectedMissingSkillId = recommendationState.selectedSkillId;
-  const selectedRecommendation =
-    selectedMissingSkillId !== null ? getRecommendationsForSkill(selectedMissingSkillId) : null;
+  const selectedRecommendations = selectedMissingSkillId
+    ? recommendationsForSkill(selectedMissingSkillId, state.completedCourseIds) : [];
   const getSkillNames = (skillIds: string[]) =>
     skillIds.map((skillId) => skillsById.get(skillId)?.name ?? skillId);
   const careerGoalPrompt =
@@ -967,12 +1001,11 @@ function render(focusTarget?: string): void {
                 </select>
               </div>
               ${
-                selectedRecommendation
+                selectedRecommendations.length
                   ? `
                     <p>Illustrative course and project suggestions. Check current catalog availability and prerequisites.</p>
                     <ul class="itinerary-list">
-                      ${itineraryRecommendations.filter((activity) => activity.skillId === selectedMissingSkillId)
-                        .map((activity) => renderActivity(activity, false)).join("")}
+                      ${selectedRecommendations.map((activity) => renderActivity(activity, false)).join("")}
                     </ul>
                   `
                   : `<p class="mapped-empty">No course or resource is available for this selected skill.</p>`
@@ -1015,10 +1048,11 @@ function render(focusTarget?: string): void {
         ${itinerary.activities.length ? `<ul class="itinerary-list">${itinerary.activities.map((activity) => renderActivity(activity, true)).join("")}</ul>`
           : `<p>${itinerary.busy ? "Loading saved activities…" : itinerary.loaded ? "No saved activities yet. Choose a recommendation in Skill review to start your itinerary." : "Load your itinerary to see saved activities."}</p>`}
         <a href="#skill-review">Find recommendations</a>
+        ${renderLegacyItineraryReview()}
       </section>
       <div class="itinerary-feedback">
         <p role="status" aria-live="polite">${escapeHtml(itinerary.message ?? "")}</p>
-        ${itinerary.failed || !itinerary.loaded ? `<button class="button button-secondary reload-itinerary" data-focus-target="reload-itinerary" type="button" ${itinerary.busy ? "disabled" : ""}>Reload itinerary</button>` : ""}
+        ${itinerary.failed || !itinerary.loaded ? `<button class="button button-secondary reload-itinerary" data-focus-target="reload-itinerary" type="button" ${itinerary.busy || legacyItineraryImporting ? "disabled" : ""}>Reload itinerary</button>` : ""}
       </div>
       <button class="button button-primary save-button" type="button">
         Save and continue →
@@ -1065,6 +1099,60 @@ function render(focusTarget?: string): void {
 
   root.querySelector<HTMLButtonElement>(".reload-itinerary")?.addEventListener("click", () => {
     void itineraryStore.load();
+  });
+  root.querySelector<HTMLButtonElement>("[data-review-legacy-itinerary]")?.addEventListener("click", () => {
+    selectedLegacyActivityIds.clear();
+    legacyItineraryMessage = "";
+    try {
+      const review = readLegacyItinerary(window.localStorage);
+      legacyItinerary = review.candidates;
+      legacyItineraryIssues = review.issues;
+    } catch {
+      legacyItinerary = null;
+      legacyItineraryIssues = ["Browser storage is unavailable; the previous itinerary could not be reviewed."];
+    }
+    render();
+  });
+  root.querySelectorAll<HTMLInputElement>("[data-legacy-activity]").forEach((input) => {
+    input.addEventListener("change", () => {
+      const id = input.dataset.legacyActivity;
+      if (!id) return;
+      if (input.checked) selectedLegacyActivityIds.add(id);
+      else selectedLegacyActivityIds.delete(id);
+      render(input.dataset.focusTarget);
+    });
+  });
+  root.querySelector<HTMLButtonElement>("[data-discard-legacy-itinerary]")?.addEventListener("click", () => {
+    legacyItinerary = null;
+    legacyItineraryIssues = [];
+    selectedLegacyActivityIds.clear();
+    legacyItineraryMessage = "Browser itinerary review discarded; nothing was imported.";
+    render();
+  });
+  root.querySelector<HTMLButtonElement>("[data-import-legacy-itinerary]")?.addEventListener("click", async () => {
+    if (legacyItineraryImporting || !legacyItinerary || !selectedLegacyActivityIds.size) return;
+    const selected = legacyItinerary.filter((activity) => selectedLegacyActivityIds.has(activity.id));
+    legacyItineraryImporting = true;
+    legacyItineraryMessage = "";
+    render();
+    let imported = 0;
+    for (const activity of selected) {
+      await itineraryStore.add(activity.id);
+      if (itineraryStore.getState().failed || !itineraryStore.getState().activities.some((saved) => saved.id === activity.id)) {
+        legacyItineraryMessage = `${imported} activity(s) imported before an error: ${itineraryStore.getState().message ?? "Save failed."} Review the remaining activities and retry.`;
+        break;
+      }
+      selectedLegacyActivityIds.delete(activity.id);
+      imported += 1;
+    }
+    legacyItineraryImporting = false;
+    if (imported === selected.length) {
+      legacyItinerary = null;
+      legacyItineraryIssues = [];
+      legacyItineraryMessage = `${imported} activity(s) imported. Browser records were not deleted.`;
+    }
+    render();
+    announce(legacyItineraryMessage);
   });
   root.querySelectorAll<HTMLButtonElement>("[data-reload-experiences]").forEach((button) => {
     button.addEventListener("click", () => { void experienceStore.loadFromApi(); });
@@ -1442,6 +1530,10 @@ function render(focusTarget?: string): void {
     legacyExperienceIssues = [];
     selectedLegacyExperienceIds.clear();
     legacyExperienceMessage = "";
+    legacyItinerary = null;
+    legacyItineraryIssues = [];
+    selectedLegacyActivityIds.clear();
+    legacyItineraryMessage = "";
     demoSessionStore.signOut();
   });
 }
