@@ -44,6 +44,9 @@ test("catalog-only seed preserves extra mappings and unrelated records across re
     await prisma.studentCourse.create({ data: { studentId, courseId, completedAt: new Date("2020-01-01T00:00:00Z") } });
     await prisma.studentCareerGoal.create({ data: { studentId, roadmapId, employerId } });
     await prisma.demoProgress.create({ data: { studentId, category: "goal", data: { example: true } } });
+    await prisma.itineraryActivity.create({
+      data: { studentId, recommendationId: "course:itcs-2214", completed: true, position: 1 },
+    });
 
     const snapshot = async () => ({
       students: await prisma.student.findMany({ orderBy: { id: "asc" } }),
@@ -51,6 +54,7 @@ test("catalog-only seed preserves extra mappings and unrelated records across re
       selections: await prisma.studentCourse.findMany({ orderBy: [{ studentId: "asc" }, { courseId: "asc" }] }),
       goals: await prisma.studentCareerGoal.findMany({ orderBy: { studentId: "asc" } }),
       progress: await prisma.demoProgress.findMany({ orderBy: [{ studentId: "asc" }, { category: "asc" }] }),
+      itinerary: await prisma.itineraryActivity.findMany({ orderBy: [{ studentId: "asc" }, { recommendationId: "asc" }] }),
       extraRecommendation: await prisma.recommendation.findUniqueOrThrow({ where: { id: recommendationId } }),
       courseMapping: await prisma.courseSkill.findUniqueOrThrow({ where: { courseId_skillId: { courseId, skillId } } }),
       roadmapMapping: await prisma.roadmapSkill.findUniqueOrThrow({ where: { roadmapId_skillId: { roadmapId, skillId } } }),

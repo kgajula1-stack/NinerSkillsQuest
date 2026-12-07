@@ -1,181 +1,106 @@
 # Niner Skills Quest
 
-A local demo for selecting completed courses and seeing their suggested skills.
-Students can also choose an illustrative career roadmap and Charlotte employer
-to define a local career goal. Course and roadmap skills represent possible
-exposure or targets, not verified skill mastery.
+Niner Skills Quest is a local demo that helps UNC Charlotte students explore
+how their recorded learning relates to a career goal. It suggests courses,
+resources, and project quests to help plan next steps.
 
-## Setup
+## What you can do
 
-Requires Node.js 22.12+ and a configured local/development PostgreSQL database.
-Follow
-[docs/database-setup.md](./docs/database-setup.md) to create the database,
-configure `.env`, apply migrations, and seed the catalog.
+1. Choose a career roadmap and a fictional Charlotte employer.
+2. Record completed courses and optional project or work experiences.
+3. Compare recorded skills with the skills in your goal. The dashboard shows
+   the percentage of distinct goal skills represented in your records.
+4. Save suggested activities to an itinerary, reorder them, and mark them
+   complete.
+5. Work through a project quest, submit a GitHub repository link, and claim
+   a self-reported XP reward and badge.
+6. View your progress and copy recorded skills for a resume.
 
-```sh
-npm install
-npm run db:generate
-npm run db:migrate
-npm run db:seed
-```
+You can also try importing the synthetic transcript sample. Review and
+confirm suggested courses before saving them.
 
-Start the API and frontend in separate terminals:
+**This is a shared demo, not a student account system.** Everyone using the
+same database shares one demo student's data. Signing out does not delete it.
+Use sample data only; do not upload real transcripts or enter personal data.
+Do not expose the API publicly.
 
-```sh
-npm run dev:api
-```
+Skills, readiness scores, evidence, and badges are suggestions or
+self-reported records, not verified qualifications or hiring predictions.
+Check the official UNC Charlotte catalog for current courses, prerequisites,
+and availability.
 
-```sh
-npm run dev
-```
+## Get started
 
-Open the local URL Vite prints. The browser loads the course, skill, roadmap,
-employer, and recommendation catalog from the PostgreSQL-backed API. The
-corresponding files in `src/data/` seed that database; the curated quest
-catalog in `src/data/quests.ts` is local demo content.
+You need Node.js 22.12 or newer and a local PostgreSQL database.
 
-The catalog includes all 113 ITCS, ITIS, and ITSC course descriptions in the
-[2026–27 undergraduate catalog PDF](https://catalog.charlotte.edu/mime/media/view/10/5658/2026-2027-Undergraduate-Catalog.pdf).
-Some courses have no reviewed skill mappings yet and therefore add no skills.
-The five linked roadmap.sh roadmaps include 18 additional, app-authored skill
-labels; the expanded target lists can change readiness percentages.
+1. Install dependencies:
 
-To update only the catalog and new-skill recommendations in an existing local
-database, preserving extra mappings and unrelated recommendations, run:
+   ```sh
+   npm install
+   ```
 
-```powershell
-npx tsx prisma\seed.ts --catalog-only
-```
+2. Create a local database and configure `DATABASE_URL` in `.env`. Start with
+   `.env.example` if you do not already have an `.env` file. See the
+   [database setup guide](./docs/database-setup.md) for detailed instructions.
 
-This mode does not write student or employer records or progress.
+3. Generate the database client, apply the existing migrations, and seed the
+   demo catalog:
 
-## Commands
+   ```sh
+   npm run db:generate
+   npm run db:migrate:deploy
+   npm run db:seed
+   ```
 
-```sh
-npm run build
-npm test
-npm run lint
-```
+4. Start the API and frontend in **separate terminals**:
 
-The API/database integration test uses a PostgreSQL test database configured
-with `DATABASE_URL_TEST`:
+   ```sh
+   npm run dev:api
+   ```
 
-```sh
-npm run test:db
-```
+   ```sh
+   npm run dev
+   ```
 
-The test uses a temporary student and removes it during cleanup. Point
-`DATABASE_URL_TEST` at a test database, not a shared or production database.
+5. Open the local URL printed by Vite and select **Start local demo**.
 
-See [remaining-issues test results](./docs/remaining-issues-test-results.md)
-and [dependency audit results](./docs/dependency-audit-results.md) for prior
-feature and dependency verification.
+The full seed refreshes reference data and may deactivate old
+recommendations. For catalog-only updates and other database details, see the
+[database setup guide](./docs/database-setup.md).
 
-## Usage
+## Useful commands
 
-Select **Start local demo** to open the prototype. This is not identity
-verification or authentication. Use sample information only: completed courses, goals, itinerary, quest
-progress, evidence, and rewards are stored under one shared demo student in
-the configured database. Everyone using that development database can see or
-change the same demo records. Signing out does not erase them.
+| Command | Purpose |
+| --- | --- |
+| `npm test` | Run unit tests |
+| `npm run test:itinerary` | Run itinerary API tests |
+| `npm run lint` | Check code quality |
+| `npm run build` | Type-check and build the frontend |
+| `npm run test:db` | Run database integration tests |
 
-Search the database catalog by course code or title, choose a result, and
-select **Add course**. Remove individual selections at any time. Completed
-courses persist through the Prisma API and mapped skills are derived from their
-database relationships. Career goal options, employer profiles, and
-recommendations are also loaded from PostgreSQL. The selected career goal is
-saved to the shared local demo. API/database errors are shown in the interface.
-The search field, course selector, add button, and
-labeled remove buttons work with the keyboard; course and skill updates are
-announced to assistive technology. Choose a career roadmap and one of the
-generic Charlotte employer profiles in the career goal section. The current goal
-and roadmap skill targets update immediately and persist in PostgreSQL. The
-roadmap and employer selectors are keyboard accessible. With a complete goal,
-the dashboard shows a readiness percentage using distinct target skills
-matched by completed-course mappings, self-reported experiences, or completed quests with submitted
-evidence. The formula and counts are shown; the score is not a hiring
-probability or verified mastery. Unmatched targets are not treated as proof of
-missing ability. A target skill can show suggested courses, practice resources,
-and an associated project quest when one is available. Catalog topics are
-suggestions, not confirmed current elective offerings; check the current
-catalog and prerequisites.
+Database integration tests require a **separate test database** configured
+with `DATABASE_URL_TEST`. Never point them at a shared or production database.
 
-Add courses, electives, practice resources, or quest projects to the career
-itinerary. Activities can be reordered, removed, and marked complete or
-incomplete; completion counts and order persist in the local database. Quest
-pages show project objectives, deliverables, tasks, and resources. Students can
-save task progress and submit an HTTPS GitHub repository link as
-submitted/unverified evidence. Completing every task and submitting a link can
-record one self-reported XP reward and badge per quest. The profile shows
-rewards and recorded skill progress. Resume-ready skills can be copied to the
-clipboard; selectable text and manual-copy guidance remain available when
-clipboard access is blocked.
+## How it works
 
-Use the dashboard, itinerary, quest, and profile navigation links to move
-between views without clearing saved progress. Review and explicitly import a
-previous browser goal or itinerary, or activities from the older progress
-snapshot; the source data is not deleted. Existing database activities are not
-overwritten. Simultaneous edits to snapshots are rejected with a reload message.
+- The frontend is a Vite/TypeScript application.
+- A local Node.js API uses Prisma to read and save data in PostgreSQL.
+- Course, roadmap, employer, and recommendation data are loaded from the
+  database. The quest catalog is included in the application.
+- Course and roadmap mappings are app-maintained suggestions; employers are
+  fictional. Quest evidence is submitted but not verified.
 
-The optional synthetic transcript sample is parsed in the browser. Review
-course candidates and confirm them before import; only confirmed supported
-course IDs are saved.
+The API uses a fixed demo student and listens on the local machine. It does
+not authenticate users or isolate their data. See the
+[database setup guide](./docs/database-setup.md) for setup and security details.
 
-The course-entry screen follows the supplied Figma course panel. The project or
-experience tab supports adding, viewing, editing, and removing self-reported
-entries. Their supported skills are combined with course skills in Skill
-Review. Project and experience entries are saved for the shared demo student
-in PostgreSQL. Existing browser-only records can be reviewed and selectively
-imported from the experience tab; importing does not delete the browser copy.
-Apply the committed migrations before starting the API.
+## More information
 
-## Assignment evidence
+- [Assignment deliverables and screenshots](./docs/assignment-deliverables.md)
+- [Contribution details](./docs/Member-Contribution-Details/kaushal-details.md)
+- [Feature test results](./docs/remaining-issues-test-results.md)
+- [Dependency audit results](./docs/dependency-audit-results.md)
 
-Shared links and assignment resources are collected in
-[docs/assignment-deliverables.md](./docs/assignment-deliverables.md).
-Individual contribution details are documented in
-[docs/kaushal-details.md](./docs/kaushal-details.md). Shared screenshots and
-project evidence are included in [docs/assignment-deliverables.md](./docs/assignment-deliverables.md).
-
-Screenshots include:
-
-- [Completed-course workflow](./docs/screenshots/issue-1-completed-courses.png)
-- [Career-goal selection](./docs/screenshots/issue-2-career-goal.png)
-- [Skill comparison](./docs/screenshots/issue-3-skill-comparison.png)
-- [Local demo session](./docs/screenshots/issue-5-demo-session.png)
-- [GitHub Issues](./docs/screenshots/githubIssues.png)
-- [Sprint 1 Project board](./docs/screenshots/githubProjectboard.png)
-- [Copilot account verification](./docs/screenshots/copilotaccountverification.png)
-- [Copilot functionality](./docs/screenshots/copilotVerfication.png)
-
-The evidence document also contains the repository, GitHub Project, Figma,
-issue, pull request, test, and build links required for the lab submission.
-
-## Limitations
-
-Course codes and titles are sourced from the 2026–27 UNC Charlotte catalog;
-skill mappings are app-maintained suggestions, not official learning outcomes.
-Roadmap links point to roadmap.sh; roadmap targets are app-curated, and employer
-profiles are fictional demo data, not hiring requirements or endorsements.
-Check the applicable catalog year, offerings, prerequisites, and requirements
-with an advisor. Quest completion and evidence are self-reported. The API uses
-a fixed demo student and binds to loopback; it does not authenticate users or
-isolate their data and must not be used for real student data or exposed
-publicly. The demo progress table has restrictive RLS, but Supabase Auth,
-per-user RLS policies, and hosted rollout are deferred. Transcript parsing
-supports only the synthetic sample format;
-do not upload a real transcript or personal information. The PDF is read in
-the browser, and only selected course IDs are sent to the shared demo API
-after confirmation. Discarding a preview does not save coursework; if saving
-some courses fails, the preview reports which operation failed and can be retried.
-
-## AI-use disclosure
-
-GitHub Copilot assisted with the course-entry and career-goal implementation,
-tests, and project documentation. Figma MCP was used to access the referenced
-design page and export its screenshot; it did not provide inspectable
-goal-selection layers, so the career-goal UI follows existing application
-patterns and the issue acceptance criteria rather than a verified frame
-specification. The team should review the implementation and all illustrative
-course mappings, roadmap targets, and employer profiles before treating them as
-authoritative. No teammate review or approval is claimed here.
+GitHub Copilot assisted with implementation, tests, and documentation. Figma
+MCP was used to access the design reference and export a screenshot; the
+career-goal UI was not verified against inspectable Figma layers.

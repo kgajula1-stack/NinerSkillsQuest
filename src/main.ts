@@ -23,6 +23,7 @@ import { itineraryStore } from "./state/itineraryStore";
 import { readLegacyItinerary } from "./state/legacyItinerary";
 import { matchSnapshotActivity } from "./state/snapshotItinerary";
 import { itineraryRecommendations, recommendationsForSkill, activityTypeLabels } from "./data/itineraryRecommendations";
+import { dashboardItinerarySummary, itineraryProgressSummary } from "./data/itinerarySummary";
 import type { ItineraryRecommendation } from "./data/itineraryRecommendations";
 import { parseTranscriptPdf, type TranscriptCourseCandidate } from "./data/transcript";
 import "./style.css";
@@ -212,10 +213,6 @@ function escapeHtml(value: string): string {
 
 function formatDate(value: string | null): string {
   return value ? new Date(value).toLocaleDateString() : "Date unavailable";
-}
-
-function formatActivityCount(count: number): string {
-  return `${count} ${count === 1 ? "activity" : "activities"}`;
 }
 
 function clearTranscript(): void {
@@ -854,7 +851,7 @@ function render(focusTarget?: string): void {
         <div class="dashboard-actions">
           <a class="dashboard-card dashboard-action" href="#itinerary">
             <h2>Career itinerary</h2>
-            <p>${itinerary.loaded ? `${formatActivityCount(itinerary.activities.length)} saved · ${itinerary.completedCount} complete` : "Itinerary not loaded"}</p>
+            <p>${itinerary.loaded ? dashboardItinerarySummary(itinerary.activities.length, itinerary.completedCount) : "Itinerary not loaded"}</p>
             <span>Open itinerary →</span>
           </a>
           <a class="dashboard-card dashboard-action" href="#quests">
@@ -1269,7 +1266,7 @@ function render(focusTarget?: string): void {
         ${activePage !== "itinerary" ? "hidden" : ""}
       >
         <h2 id="itinerary-title">Saved learning activities</h2>
-        ${itinerary.loaded ? `<p>${itinerary.completedCount} of ${formatActivityCount(itinerary.activities.length)} complete.</p>` : ""}
+        ${itinerary.loaded ? `<p>${itineraryProgressSummary(itinerary.activities.length, itinerary.completedCount)}</p>` : ""}
         <p>Completion is self-reported and does not award a verified quest badge.</p>
         ${itinerary.activities.length ? `<ul class="itinerary-list">${itinerary.activities.map((activity) => renderActivity(activity, true)).join("")}</ul>`
           : `<p>${itinerary.busy ? "Loading saved activities…" : itinerary.loaded ? "No saved activities yet." : "Load your itinerary to see saved activities."}</p>`}
