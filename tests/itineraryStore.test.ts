@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { ItineraryStore } from "../src/state/itineraryStore";
-import { itineraryRecommendations } from "../src/data/itineraryRecommendations";
+import { itineraryRecommendations, recommendationsForSkill } from "../src/data/itineraryRecommendations";
+import { readLegacyItinerary } from "../src/state/legacyItinerary";
 
 const activity = { ...itineraryRecommendations[0], completed: false };
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -112,7 +113,25 @@ describe("saved itinerary", () => {
   it("adapts all activity types with unique stable IDs and skill metadata", () => {
     expect(new Set(itineraryRecommendations.map((item) => item.type)).size).toBe(3);
     expect(new Set(itineraryRecommendations.map((item) => item.id)).size).toBe(itineraryRecommendations.length);
-    expect(itineraryRecommendations.every((item) => item.title && item.skillId && item.url)).toBe(true);
+    expect(itineraryRecommendations.every((item) => item.title && item.skillId)).toBe(true);
+  });
+
+  it("recommends courses for every mapped skill but omits completed courses", () => {
+    const ids = recommendationsForSkill("object-oriented-programming", []).map((item) => item.id);
+    expect(ids).toContain("course:itcs-2214");
+    expect(ids).toContain("project:object-oriented-programming");
+    expect(recommendationsForSkill("object-oriented-programming", ["itcs-2214"]).map((item) => item.id))
+      .not.toContain("course:itcs-2214");
+    expect(recommendationsForSkill("java", ["itcs-2214"]).map((item) => item.id))
+      .not.toContain("elective:java:ITCS 2214");
+  });
+
+  it("reviews known legacy IDs without changing storage and reports invalid entries", () => {
+    const raw = JSON.stringify(["course:itcs-2214", "project:java", "resource:java:0", "unknown", "project:java"]);
+    const result = readLegacyItinerary({ getItem: () => raw });
+    expect(result.candidates.map((item) => item.id)).toEqual(["course:itcs-2214", "project:java", "resource:java:0"]);
+    expect(result.issues).toHaveLength(1);
+    expect(readLegacyItinerary({ getItem: () => "{" }).issues).toHaveLength(1);
   });
 
   it("loads, saves once, reopens in a new store, and removes", async () => {
@@ -182,5 +201,19 @@ describe("saved itinerary", () => {
     finish(reply([]));
     await load;
     expect(store.getState().busy).toBe(false);
+  });
+
+  it("uses the global receiver for the browser's default fetch", async () => {
+    vi.stubGlobal("fetch", function (this: unknown) {
+      if (this !== globalThis) throw new Error("Illegal invocation");
+      return Promise.resolve(reply([]));
+    });
+    try {
+      const store = new ItineraryStore();
+      await store.load();
+      expect(store.getState().loaded).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

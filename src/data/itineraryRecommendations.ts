@@ -1,4 +1,6 @@
 import { recommendationCatalog } from "./recommendations";
+import { courses } from "./catalog";
+import { courseCatalogUrl, learningOptionsBySkillId } from "./learningOptions";
 
 export interface ItineraryRecommendation {
   id: string;
@@ -9,7 +11,7 @@ export interface ItineraryRecommendation {
 }
 
 // Adapt the existing recommendations to stable IDs already used by the seed.
-export const itineraryRecommendations: ItineraryRecommendation[] = recommendationCatalog.flatMap(
+const existingRecommendations: ItineraryRecommendation[] = recommendationCatalog.flatMap(
   (recommendation) => [
     ...recommendation.electives.map((course) => ({
       id: `elective:${recommendation.skillId}:${course.code}`,
@@ -34,6 +36,57 @@ export const itineraryRecommendations: ItineraryRecommendation[] = recommendatio
     },
   ],
 );
+
+const projectIdeas: Record<string, string> = {
+  java: "Build a command-line study planner in Java",
+  "object-oriented-programming": "Model a campus event system with object-oriented classes",
+  "information-security": "Review a sample web app with the OWASP Top 10",
+  networking: "Plan a small campus network and document its subnets",
+  agile: "Plan and review a one-week sprint for a sample campus app",
+  "api-development": "Build a REST API for a course planner",
+  "database-design": "Design a relational database for campus events",
+  "web-development": "Create an accessible student portfolio page",
+};
+
+const courseRecommendations: ItineraryRecommendation[] = courses.map((course) => ({
+  id: `course:${course.id}`,
+  title: `${course.code} — ${course.title}`,
+  type: "elective",
+  skillId: course.skillIds[0],
+  url: courseCatalogUrl,
+}));
+
+const legacyProjects: ItineraryRecommendation[] = Object.entries(projectIdeas).map(([skillId, title]) => ({
+  id: `project:${skillId}`, title, type: "project", skillId, url: "",
+}));
+
+const legacyResources: ItineraryRecommendation[] = Object.entries(learningOptionsBySkillId)
+  .flatMap(([skillId, options]) => options.resources.map((resource, index) => ({
+    id: `resource:${skillId}:${index}`,
+    title: resource.title,
+    type: "practice-resource" as const,
+    skillId,
+    url: resource.url,
+  })));
+
+export const itineraryRecommendations: ItineraryRecommendation[] = [
+  ...existingRecommendations, ...courseRecommendations, ...legacyProjects, ...legacyResources,
+];
+
+export function recommendationsForSkill(skillId: string, completedCourseIds: readonly string[]): ItineraryRecommendation[] {
+  const completed = new Set(completedCourseIds);
+  return itineraryRecommendations.filter((activity) => {
+    if (activity.id.startsWith("course:")) {
+      const course = courses.find((item) => activity.id === `course:${item.id}`);
+      return !!course && !completed.has(course.id) && course.skillIds.includes(skillId);
+    }
+    if (activity.type === "elective") {
+      const completedCourse = courses.find((course) => activity.id === `elective:${activity.skillId}:${course.code}`);
+      if (completedCourse && completed.has(completedCourse.id)) return false;
+    }
+    return activity.skillId === skillId;
+  });
+}
 
 export const activityTypeLabels = {
   elective: "Course",

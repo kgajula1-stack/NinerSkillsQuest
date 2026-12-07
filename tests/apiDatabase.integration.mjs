@@ -86,6 +86,9 @@ test("course API persists selections and validates database operations", async (
       "elective:java:ITCS 2214",
       "project:java:practice",
       "resource:java:Java Tutorials",
+      "course:itcs-2214",
+      "project:object-oriented-programming",
+      "resource:networking:0",
     ];
     for (const recommendationId of recommendationIds) {
       const saveActivity = () => fetch(`${baseUrl}/api/itinerary`, {
@@ -96,7 +99,7 @@ test("course API persists selections and validates database operations", async (
       assert.equal((await saveActivity()).status, 200);
       assert.equal((await saveActivity()).status, 200);
     }
-    assert.equal(await prisma.itineraryActivity.count({ where: { studentId } }), 3);
+    assert.equal(await prisma.itineraryActivity.count({ where: { studentId } }), recommendationIds.length);
     const initialActivities = await (await fetch(`${baseUrl}/api/itinerary`)).json();
     assert.ok(initialActivities.every((activity) => activity.completed === false));
     const setCompleted = (recommendationId, completed) => fetch(
@@ -124,7 +127,7 @@ test("course API persists selections and validates database operations", async (
     const restoredActivities = await (await fetch(`${baseUrl}/api/itinerary`)).json();
     assert.deepEqual(restoredActivities.map((activity) => activity.id), chosenOrder);
     assert.deepEqual(restoredActivities.map((activity) => activity.id).sort(), [...recommendationIds].sort());
-    assert.ok(restoredActivities.every((activity) => activity.title && activity.type && activity.skillId && activity.url));
+    assert.ok(restoredActivities.every((activity) => activity.title && activity.type && activity.skillId && typeof activity.url === "string"));
     assert.equal(restoredActivities.filter((activity) => activity.completed).length, 1);
     assert.equal(restoredActivities.find((activity) => activity.id === recommendationIds[0]).completed, true);
     assert.equal((await setCompleted(recommendationIds[0], false)).status, 200);
