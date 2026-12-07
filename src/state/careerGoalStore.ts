@@ -98,6 +98,18 @@ export class CareerGoalStore {
     this.notify();
   }
 
+  selectGoal(roadmapId: string | null, employerId: string | null): void {
+    if ((roadmapId !== null && !this.roadmapById.has(roadmapId)) ||
+        (employerId !== null && !this.employerById.has(employerId))) {
+      return;
+    }
+    if (roadmapId === this.selectedRoadmapId && employerId === this.selectedEmployerId) return;
+    this.selectedRoadmapId = roadmapId;
+    this.selectedEmployerId = employerId;
+    this.saveSelections();
+    this.notify();
+  }
+
   private getBrowserStorage(): StoragePort | null {
     try {
       return window.localStorage;

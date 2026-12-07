@@ -1,3 +1,4 @@
+import { courses, skills } from "../data/catalog";
 import type { Course, Skill, StudentSelections } from "../types";
 
 const STORAGE_KEY = "niner-skills-quest.completed-course-ids";
@@ -24,8 +25,8 @@ export class CourseSelectionStore {
 
   constructor(
     storage?: StoragePort,
-    courseCatalog: Course[] = [],
-    skillCatalog: Skill[] = [],
+    courseCatalog: Course[] = courses,
+    skillCatalog: Skill[] = skills,
   ) {
     this.courseById = new Map(courseCatalog.map((course) => [course.id, course]));
     this.skillById = new Map(skillCatalog.map((skill) => [skill.id, skill]));
@@ -84,6 +85,28 @@ export class CourseSelectionStore {
     this.notify();
   }
 
+  async addCourses(courseIds: readonly string[]): Promise<{ addedIds: string[]; error: string | null }> {
+    const ids = [...new Set(courseIds)];
+    if (ids.some((id) => !this.courseById.has(id))) {
+      return { addedIds: [], error: "One or more courses are not in the supported catalog." };
+    }
+
+    const addedIds: string[] = [];
+    for (const id of ids) {
+      if (this.completedCourseIds.includes(id)) continue;
+      if (this.apiEnabled) {
+        if (!(await this.addCourseThroughApi(id))) {
+          return { addedIds, error: this.persistenceMessage ?? "The course could not be saved." };
+        }
+      } else {
+        this.addCourse(id);
+        if (this.persistenceMessage) return { addedIds: [...addedIds, id], error: this.persistenceMessage };
+      }
+      addedIds.push(id);
+    }
+    return { addedIds, error: null };
+  }
+
   removeCourse(courseId: string): void {
     if (this.apiEnabled) {
       void this.removeCourseThroughApi(courseId);
@@ -129,7 +152,7 @@ export class CourseSelectionStore {
       }
     }
 
-  private async addCourseThroughApi(courseId: string): Promise<void> {
+  private async addCourseThroughApi(courseId: string): Promise<boolean> {
       try {
         const response = await fetch("/api/courses/completed", {
           method: "POST",
@@ -140,13 +163,21 @@ export class CourseSelectionStore {
         if (!response.ok) {
           throw new Error("error" in body ? body.error ?? "The course could not be saved." : "The course could not be saved.");
         }
-        this.completedCourseIds = (Array.isArray(body) ? body : []).map((course) => course.id);
+        if (!Array.isArray(body)) {
+          throw new Error("The course API returned an invalid response.");
+        }
+        this.completedCourseIds = body.map((course) => course.id);
+        if (!this.completedCourseIds.includes(courseId)) {
+          throw new Error("The course API did not confirm the saved course.");
+        }
         this.persistenceMessage = null;
         this.notify();
+        return true;
       } catch (error) {
         this.persistenceMessage =
           error instanceof Error ? error.message : "The course could not be saved.";
         this.notify();
+        return false;
       }
     }
 

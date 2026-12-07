@@ -3,6 +3,7 @@ import { courses, skills } from "../src/data/catalog";
 import { careerRoadmaps, employerProfiles } from "../src/data/careerGoals";
 import { recommendationCatalog } from "../src/data/recommendations";
 import { roadmapSkills } from "../src/data/roadmapSkills";
+import { itineraryRecommendations, legacyCatalogActivities } from "../src/data/itineraryRecommendations";
 
 const prisma = new PrismaClient();
 const DEMO_STUDENT_ID = "00000000-0000-0000-0000-000000000001";
@@ -139,6 +140,25 @@ async function seedReferenceData(tx: Prisma.TransactionClient): Promise<void> {
           sourceUrl: resource.url,
           verifiedAt,
         },
+      });
+    }
+  }
+
+  for (const recommendation of itineraryRecommendations) {
+    if (catalogOnly && !newSkillIds.has(recommendation.skillId)) continue;
+    await tx.recommendation.upsert({
+      where: { id: recommendation.id },
+      update: { ...recommendation, active: true },
+      create: { ...recommendation, active: true },
+    });
+  }
+
+  if (!catalogOnly) {
+    for (const recommendation of legacyCatalogActivities) {
+      await tx.recommendation.upsert({
+        where: { id: recommendation.id },
+        update: {},
+        create: { ...recommendation, active: false },
       });
     }
   }

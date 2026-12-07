@@ -57,3 +57,11 @@ The test verified that course selections persist and that database operations
 are validated.
 
 ![Database setup and passing integration test](./Carter-Screenshots/dbSetupAndTestVerification.png)
+
+## Readiness dashboard and navigation
+
+The readiness dashboard design adds target-skill lists, a suggested pathway,
+clipboard sharing, and sequential navigation through the setup pages. The
+integrated dashboard uses both course-mapped and self-reported experience
+skills, and preserves the database-backed itinerary. The pathway is
+illustrative, not a prerequisite sequence or validated readiness assessment.

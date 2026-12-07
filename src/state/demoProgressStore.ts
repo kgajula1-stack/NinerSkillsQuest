@@ -92,6 +92,7 @@ export class DemoProgressStore {
   private quests: Record<string, QuestProgress> = {};
   private persistenceMessage: string | null = null;
   private feedbackMessage: string | null = null;
+  private snapshotNeedsReview = false;
 
   constructor(storage?: StoragePort, quests: ProjectQuest[] = []) {
     this.questById = new Map(quests.map((quest) => [quest.id, quest]));
@@ -263,7 +264,8 @@ export class DemoProgressStore {
     try {
       value = this.storage.getItem(STORAGE_KEY);
     } catch {
-      this.persistenceMessage = "Saved quest and itinerary data could not be loaded.";
+      this.snapshotNeedsReview = true;
+      this.persistenceMessage = "Saved quest and itinerary data could not be loaded. Changes cannot be saved; reload to try again.";
       return;
     }
     if (value === null) return;
@@ -273,10 +275,12 @@ export class DemoProgressStore {
       parsed = JSON.parse(value);
     } catch {
       this.persistenceMessage = "Saved quest and itinerary data was invalid and has been ignored.";
+      this.snapshotNeedsReview = true;
       return;
     }
     if (!isRecord(parsed) || parsed.version !== 1 || !Array.isArray(parsed.itinerary) || !isRecord(parsed.quests)) {
       this.persistenceMessage = "Saved quest and itinerary data was invalid and has been ignored.";
+      this.snapshotNeedsReview = true;
       return;
     }
 
@@ -286,10 +290,19 @@ export class DemoProgressStore {
       seenActivityIds.add(activity.id);
       return true;
     });
+    if (this.itinerary.length !== parsed.itinerary.length
+      || Object.keys(parsed).some((key) => !["version", "itinerary", "quests"].includes(key))
+      || parsed.itinerary.some((activity) => isRecord(activity)
+        && Object.keys(activity).some((key) => !["id", "title", "kind", "skillId", "url", "completed"].includes(key)))) {
+      this.snapshotNeedsReview = true;
+    }
 
     for (const [questId, value] of Object.entries(parsed.quests)) {
       const quest = this.questById.get(questId);
-      if (!quest || !isRecord(value) || !Array.isArray(value.completedTaskIds)) continue;
+      if (!quest || !isRecord(value) || !Array.isArray(value.completedTaskIds)) {
+        this.snapshotNeedsReview = true;
+        continue;
+      }
       const completedTaskIds = [...new Set(value.completedTaskIds.filter(
         (id): id is string => typeof id === "string" && quest.tasks.some((task) => task.id === id),
       ))];
@@ -305,10 +318,24 @@ export class DemoProgressStore {
           ? value.awardedAt
           : null;
       this.quests[questId] = { completedTaskIds, evidenceUrl, awardedAt };
+      if (completedTaskIds.length !== value.completedTaskIds.length
+        || (value.evidenceUrl !== null && value.evidenceUrl !== evidenceUrl)
+        || (value.awardedAt !== null && value.awardedAt !== awardedAt)
+        || Object.keys(value).some((key) => !["completedTaskIds", "evidenceUrl", "awardedAt"].includes(key))) {
+        this.snapshotNeedsReview = true;
+      }
+    }
+    if (this.snapshotNeedsReview) {
+      this.persistenceMessage = "Saved quest data could not be fully loaded or contains unsupported details. Changes cannot be saved; reload or restore compatible data.";
     }
   }
 
   private save(successMessage: string): void {
+    if (this.snapshotNeedsReview) {
+      this.persistenceMessage = "Saved quest data could not be fully loaded or contains unsupported details. Changes cannot be saved; reload or restore compatible data.";
+      this.feedbackMessage = "No changes were saved.";
+      return;
+    }
     if (!this.storage) {
       this.feedbackMessage = "Your changes are available only for this session because browser storage is unavailable.";
       return;

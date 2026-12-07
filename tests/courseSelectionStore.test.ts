@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { courses, skills } from "../src/data/catalog";
 import { CourseSelectionStore } from "../src/state/courseSelectionStore";
 import type { Course, Skill } from "../src/types";
@@ -21,6 +21,8 @@ function createStore(storage: Pick<Storage, "getItem" | "setItem">) {
 }
 
 describe("course selection state", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it("adds supported courses once and derives each mapped skill once", () => {
     const store = createStore(createStorage());
 
@@ -36,6 +38,47 @@ describe("course selection state", () => {
       "version-control",
       "software-testing",
     ]);
+  });
+
+  it("adds confirmed transcript courses without duplicating existing IDs", async () => {
+    const storage = createStorage();
+    const store = new CourseSelectionStore(storage);
+    store.addCourse("itcs-2214");
+
+    expect(await store.addCourses(["itcs-2214", "itis-3200", "itis-3200"])).toEqual({
+      addedIds: ["itis-3200"], error: null,
+    });
+    expect(store.getState().completedCourseIds).toEqual(["itcs-2214", "itis-3200"]);
+    expect(storage.value).toBe(JSON.stringify(["itcs-2214", "itis-3200"]));
+    expect(storage.value).not.toContain("Data Structures");
+  });
+
+  it("rejects unsupported transcript courses without saving any of them", async () => {
+    const store = new CourseSelectionStore(createStorage());
+    expect(await store.addCourses(["itcs-2214", "unknown-course"])).toEqual({
+      addedIds: [], error: expect.stringMatching(/supported catalog/i),
+    });
+
+    expect(store.getState().completedCourseIds).toEqual([]);
+  });
+
+  it("reports partial API failures and sends only deduplicated course IDs", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify([])))
+      .mockResolvedValueOnce(new Response(JSON.stringify([courses.find((course) => course.id === "itcs-2214")])))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: "Save failed" }), { status: 500 }));
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("fetch", fetchMock);
+    const store = new CourseSelectionStore();
+    await vi.waitFor(() => expect(store.getState().isLoading).toBe(false));
+
+    expect(await store.addCourses(["itcs-2214", "itcs-2214", "itis-3200"])).toEqual({
+      addedIds: ["itcs-2214"], error: "Save failed",
+    });
+    expect(store.getState().completedCourseIds).toEqual(["itcs-2214"]);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls[1][1].body).toBe(JSON.stringify({ courseId: "itcs-2214" }));
+    expect(fetchMock.mock.calls[2][1].body).toBe(JSON.stringify({ courseId: "itis-3200" }));
   });
 
   it("keeps a shared skill until every selected course providing it is removed", () => {

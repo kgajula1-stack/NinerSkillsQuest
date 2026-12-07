@@ -12,6 +12,26 @@ function createStorage(initial?: string) {
 }
 
 describe("demo progress store", () => {
+  it("does not overwrite unsupported saved quest data", () => {
+    const original = JSON.stringify({ version: 1, itinerary: [], quests: { "unknown-quest": { extra: true } } });
+    const storage = createStorage(original);
+    const store = new DemoProgressStore(storage, projectQuests);
+    store.toggleQuestTask(projectQuests[0].id, projectQuests[0].tasks[0].id);
+    expect(storage.getItem("niner-skills-quest.demo-progress")).toBe(original);
+    expect(store.getState().persistenceMessage).toMatch(/cannot be saved/i);
+  });
+
+  it("does not overwrite saved quest data when reading it fails", () => {
+    let writes = 0;
+    const store = new DemoProgressStore({
+      getItem: () => { throw new Error("read failed"); },
+      setItem: () => { writes += 1; },
+    }, projectQuests);
+    store.toggleQuestTask(projectQuests[0].id, projectQuests[0].tasks[0].id);
+    expect(writes).toBe(0);
+    expect(store.getState().persistenceMessage).toMatch(/cannot be saved/i);
+  });
+
   it("prevents duplicate itinerary entries, reorders them, and persists completion", () => {
     const storage = createStorage();
     const store = new DemoProgressStore(storage, projectQuests);

@@ -5,6 +5,8 @@
 PostgreSQL with Prisma is implemented. The earlier initial migration and
 illustrative seed were previously verified in a Supabase development database;
 the newer migration and seed have not been deployed there.
+The historical hosted verification did not include the later progress or
+experience migrations.
 
 The Supabase verification transferred schema and illustrative seed data only;
 it did not copy local course selections. Teammate access remains unverified.
@@ -48,6 +50,8 @@ roadmap.sh data. Expanded targets can change existing readiness percentages.
 - Student profile
 - Completed course selections
 - Shared demo goal and progress snapshots (`demo_progress`)
+- Saved itinerary activities
+- Self-reported project and experience entries and their skill mappings
 
 ### Derived data
 
@@ -64,10 +68,11 @@ state are not database entities. The demo sign-in is not real authentication.
 
 ### Shared demo progress
 
-The local API saves goal selections and itinerary/quest/evidence/reward
+The local API saves goal selections and quest/evidence/reward
 snapshots in `demo_progress`, keyed by the existing fixed demo student and
-category. Revision checks reject stale saves. Existing browser-local goal and
-progress keys are not imported, overwritten, or deleted. None of these records
+category. Revision checks reject stale saves. Saved itinerary activities use
+separate database records. Browser goals and prior itineraries can be reviewed
+and selectively imported; neither source is deleted. None of these records
 is associated with a verified identity; anyone using the local demo shares them.
 Sign-out does not erase them. Do not use real student or sensitive data.
 
@@ -79,6 +84,15 @@ enables RLS without Data API policies and revokes direct Data API role grants;
 the server database role needs appropriate privileged access. Supabase Auth,
 per-user RLS policies, and hosted deployment are deferred; this loopback-only
 demo API is not suitable for real user data.
+
+Project/Experience entries are stored for the shared demo student in PostgreSQL.
+Experience skill IDs
+are combined with course-derived skill IDs when calculating skill matches.
+Older browser entries are imported only after explicit review and confirmation,
+and their browser copies are left intact. The experience tables enable RLS
+without Data API policies and revoke Data API role grants; the server's database
+role must have appropriate privileged access. This does not provide user
+authentication or make the shared demo suitable for real personal data.
 
 ## Entity and attribute model
 
@@ -279,6 +293,7 @@ credentials or private connection strings.
 
 | Team member | Operation | Result |
 | --- | --- | --- |
+| Rithik Neil Epuru (local PostgreSQL 17) | Prisma migration status; API GET (200); invalid-input rejection (400); completed-course POST (201); SQL record verification; API retrieval (200) | Passed |
 | Kaushal Gajula (local environment) | Migration status, seed, API add, duplicate and invalid-course rejection, API restart/retrieve, remove | Passed |
 | Sprint 3 local catalog refresh | Seeded the sourced catalog, demo student, and illustrative employers; confirmed active recommendations are served | Passed; local development database only |
 | Kaushal Gajula (Supabase development project) | Applied migration and seed; API add, duplicate and invalid-course rejection, API restart/retrieve, remove, temporary-student cleanup | Passed |

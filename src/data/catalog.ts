@@ -16,6 +16,9 @@ export const skills: Skill[] = [
   { id: "algorithms", name: "Algorithms" },
   { id: "operating-systems", name: "Operating Systems" },
   ...roadmapSkills.map(({ id, name }) => ({ id, name })),
+  { id: "communication", name: "Communication" },
+  { id: "teamwork", name: "Teamwork" },
+  { id: "problem-solving", name: "Problem Solving" },
 ];
 
 const curatedCourses: Course[] = [

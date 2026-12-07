@@ -1,4 +1,6 @@
 import type { SkillRecommendation } from "../types";
+import { recommendationsForSkill } from "../data/itineraryRecommendations";
+import type { ItineraryRecommendation } from "../data/itineraryRecommendations";
 
 export interface RecommendationState {
   availableSkillIds: string[];
@@ -10,7 +12,7 @@ export class RecommendationStore {
   private selectedSkillId: string | null = null;
   private readonly recommendationsBySkillId: Map<string, SkillRecommendation>;
 
-  constructor(recommendations: SkillRecommendation[] = []) {
+  constructor(recommendations: SkillRecommendation[] = [], private readonly activities?: ItineraryRecommendation[]) {
     this.recommendationsBySkillId = new Map(
       recommendations.map((recommendation) => [recommendation.skillId, recommendation]),
     );
@@ -18,7 +20,8 @@ export class RecommendationStore {
 
   setMissingSkillIds(skillIds: readonly string[]): void {
     const uniqueSkillIds = [
-      ...new Set(skillIds.filter((skillId) => this.recommendationsBySkillId.has(skillId))),
+      ...new Set(skillIds.filter((skillId) => this.recommendationsBySkillId.has(skillId)
+        || recommendationsForSkill(skillId, [], this.activities).length > 0)),
     ];
     this.availableSkillIds = uniqueSkillIds;
 
@@ -33,10 +36,7 @@ export class RecommendationStore {
       return;
     }
 
-    if (
-      !this.availableSkillIds.includes(skillId) ||
-      !this.recommendationsBySkillId.has(skillId)
-    ) {
+    if (!this.availableSkillIds.includes(skillId)) {
       return;
     }
 

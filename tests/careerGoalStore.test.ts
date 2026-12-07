@@ -73,6 +73,23 @@ describe("career goal state", () => {
     expect(store.getState().selectedEmployerId).toBeNull();
   });
 
+  it("replaces a reviewed goal in one write without intermediate selections", () => {
+    const writes: string[] = [];
+    const store = createStore({
+      getItem: () => JSON.stringify({
+        selectedRoadmapId: careerRoadmaps[0].id,
+        selectedEmployerId: employerProfiles[0].id,
+      }),
+      setItem: (_key, value) => { writes.push(value); },
+    });
+
+    store.selectGoal(careerRoadmaps[1].id, employerProfiles[1].id);
+    expect(writes.map((value) => JSON.parse(value))).toEqual([{
+      selectedRoadmapId: careerRoadmaps[1].id,
+      selectedEmployerId: employerProfiles[1].id,
+    }]);
+  });
+
   it("recovers valid saved selections and reports invalid values", () => {
     const storage = createStorage(
       JSON.stringify({

@@ -92,7 +92,7 @@ generic Charlotte employer profiles in the career goal section. The current goal
 and roadmap skill targets update immediately and persist in PostgreSQL. The
 roadmap and employer selectors are keyboard accessible. With a complete goal,
 the dashboard shows a readiness percentage using distinct target skills
-matched by completed-course mappings or completed quests with submitted
+matched by completed-course mappings, self-reported experiences, or completed quests with submitted
 evidence. The formula and counts are shown; the score is not a hiring
 probability or verified mastery. Unmatched targets are not treated as proof of
 missing ability. A target skill can show suggested courses, practice resources,
@@ -112,14 +112,22 @@ clipboard; selectable text and manual-copy guidance remain available when
 clipboard access is blocked.
 
 Use the dashboard, itinerary, quest, and profile navigation links to move
-between views without clearing saved progress. Existing browser-local goals and
-progress are left untouched and are not automatically imported. Simultaneous
-edits from another tab are rejected with a reload message rather than silently
-overwriting saved data.
+between views without clearing saved progress. Review and explicitly import a
+previous browser goal or itinerary, or activities from the older progress
+snapshot; the source data is not deleted. Existing database activities are not
+overwritten. Simultaneous edits to snapshots are rejected with a reload message.
+
+The optional synthetic transcript sample is parsed in the browser. Review
+course candidates and confirm them before import; only confirmed supported
+course IDs are saved.
 
 The course-entry screen follows the supplied Figma course panel. The project or
-experience tab and in-progress status are shown only as disabled visual context;
-this feature handles completed courses only.
+experience tab supports adding, viewing, editing, and removing self-reported
+entries. Their supported skills are combined with course skills in Skill
+Review. Project and experience entries are saved for the shared demo student
+in PostgreSQL. Existing browser-only records can be reviewed and selectively
+imported from the experience tab; importing does not delete the browser copy.
+Apply the committed migrations before starting the API.
 
 ## Assignment evidence
 
@@ -154,8 +162,12 @@ with an advisor. Quest completion and evidence are self-reported. The API uses
 a fixed demo student and binds to loopback; it does not authenticate users or
 isolate their data and must not be used for real student data or exposed
 publicly. The demo progress table has restrictive RLS, but Supabase Auth,
-per-user RLS policies, and hosted rollout are deferred. Transcript upload is
-not included.
+per-user RLS policies, and hosted rollout are deferred. Transcript parsing
+supports only the synthetic sample format;
+do not upload a real transcript or personal information. The PDF is read in
+the browser, and only selected course IDs are sent to the shared demo API
+after confirmation. Discarding a preview does not save coursework; if saving
+some courses fails, the preview reports which operation failed and can be retried.
 
 ## AI-use disclosure
 

@@ -6,6 +6,7 @@ describe("catalog API", () => {
     let recommendationQuery;
     const recommendations = [
       {
+        id: "elective:database-skill:DB 2000",
         skillId: "database-skill",
         skill: { name: "Database Skill" },
         type: "elective",
@@ -14,6 +15,7 @@ describe("catalog API", () => {
         active: true,
       },
       {
+        id: "resource:database-skill:Database Practice",
         skillId: "database-skill",
         skill: { name: "Database Skill" },
         type: "practice-resource",
@@ -22,6 +24,7 @@ describe("catalog API", () => {
         active: true,
       },
       {
+        id: "resource:database-skill:retired",
         skillId: "database-skill",
         skill: { name: "Database Skill" },
         type: "practice-resource",
@@ -128,6 +131,16 @@ describe("catalog API", () => {
                 url: "https://example.test/practice",
               },
             ],
+          },
+        ],
+        activities: [
+          {
+            id: "elective:database-skill:DB 2000", title: "DB 2000: Database Elective",
+            type: "elective", skillId: "database-skill", url: "https://example.test/elective",
+          },
+          {
+            id: "resource:database-skill:Database Practice", title: "Database Practice",
+            type: "practice-resource", skillId: "database-skill", url: "https://example.test/practice",
           },
         ],
       });

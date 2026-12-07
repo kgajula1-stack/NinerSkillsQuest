@@ -12,7 +12,7 @@ goals, and empty target sets.
 
 ## Scope note
 
-The comparison uses course-derived skills available in this local demo. A target
-skill not represented by a course mapping is labeled “not recorded from courses”
-and is not treated as evidence that the student lacks that skill. The UI shows
-guidance when the career goal is incomplete.
+The comparison uses course-derived and self-reported experience skills in this
+local demo. An unrecorded target skill is not treated as evidence that the
+student lacks that skill. The UI shows guidance when the career goal is
+incomplete.
