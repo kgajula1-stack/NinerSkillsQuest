@@ -2,17 +2,15 @@
 
 ## Phase 1 status
 
-PostgreSQL with Prisma is implemented. The schema, initial migration, seed
-script, and completed-course API are in the repository. The local PostgreSQL
-database and a new Supabase development database have both been verified. The
-committed migration and illustrative catalog seed are applied in Supabase; an
-API smoke test verified add, duplicate and invalid-course rejection, retrieval
-after an API restart, removal, and cleanup of its temporary student.
+PostgreSQL with Prisma is implemented. The earlier initial migration and
+illustrative seed were previously verified in a Supabase development database;
+the newer migration and seed have not been deployed there.
 
 The Supabase verification transferred schema and illustrative seed data only;
 it did not copy local course selections. Teammate access remains unverified.
-Course data is database-backed when the API is running; career goals and
-demo-session state remain browser-local.
+Course selections, career goals, itinerary, quest progress, evidence, and
+rewards are stored for a single shared demo student in local PostgreSQL.
+Demo sign-in remains browser-local and is not authentication.
 
 ## Selected persistence scope
 
@@ -26,13 +24,30 @@ demo-session state remain browser-local.
 - Employers
 - Learning recommendations
 
-These records are seeded from the existing files in `src/data/`.
+Courses, skills, roadmaps, mappings, and recommendations are seeded from
+`src/data/`. Illustrative employer profiles are seeded from
+`src/data/careerGoals.ts`.
+
+The seed includes all 113 ITCS, ITIS, and ITSC course descriptions in the
+[2026–27 undergraduate catalog PDF](https://catalog.charlotte.edu/mime/media/view/10/5658/2026-2027-Undergraduate-Catalog.pdf).
+Each course retains a catalog URL and year; PDF links identify the source page.
+Fixed credits are recorded where stated, while variable credits are left unset.
+Courses without reviewed mappings remain selectable but do not add skills.
+The historical IDs `itcs-2214` and `itcs-3155` are kept
+to preserve existing references, although their current catalog codes are
+ITSC 2214 and ITSC 3155. Mapping bases describe app-maintained suggestions,
+not official outcomes. Consult the catalog and an advisor for requirements.
+
+The roadmap records link to roadmap.sh rather than copying its content, in
+accordance with its [license](https://github.com/nilbuild/developer-roadmap/blob/master/license).
+Roadmap mappings and 18 new skill labels are app-authored, not official
+roadmap.sh data. Expanded targets can change existing readiness percentages.
 
 ### Persisted student data
 
 - Student profile
 - Completed course selections
-- Current career goal
+- Shared demo goal and progress snapshots (`demo_progress`)
 
 ### Derived data
 
@@ -46,6 +61,24 @@ duplicating data that can become inconsistent.
 Search text, draft course selection, selected recommendation UI state,
 accessibility announcements, temporary messages, and the local demo sign-in
 state are not database entities. The demo sign-in is not real authentication.
+
+### Shared demo progress
+
+The local API saves goal selections and itinerary/quest/evidence/reward
+snapshots in `demo_progress`, keyed by the existing fixed demo student and
+category. Revision checks reject stale saves. Existing browser-local goal and
+progress keys are not imported, overwritten, or deleted. None of these records
+is associated with a verified identity; anyone using the local demo shares them.
+Sign-out does not erase them. Do not use real student or sensitive data.
+
+The seed upserts the shared demo student with ID
+`00000000-0000-0000-0000-000000000001` and the illustrative employer profiles.
+It does not create course selections or progress, and it does not overwrite
+existing student selections, goals, or progress. The `demo_progress` table
+enables RLS without Data API policies and revokes direct Data API role grants;
+the server database role needs appropriate privileged access. Supabase Auth,
+per-user RLS policies, and hosted deployment are deferred; this loopback-only
+demo API is not suitable for real user data.
 
 ## Entity and attribute model
 
@@ -69,6 +102,8 @@ ownership for persisted student data.
 | `id` | stable string or UUID | Primary key |
 | `code` | string | Required and unique |
 | `title` | string | Required |
+| `catalogYear`, `sourceUrl`, `verifiedAt` | string / datetime | Nullable source metadata |
+| `credits` | integer | Nullable when not verified |
 | `createdAt` | datetime | Required |
 | `updatedAt` | datetime | Required |
 
@@ -139,6 +174,9 @@ hiring requirements.
 
 ### StudentCareerGoal
 
+This legacy model remains available but is not used by the current demo UI;
+the UI stores its possibly incomplete selection in `DemoProgress`.
+
 Each student has at most one active goal in the current UI. Therefore,
 `studentId` is the primary key for this entity.
 
@@ -152,6 +190,13 @@ Each student has at most one active goal in the current UI. Therefore,
 
 Goal history is out of scope. A future version can add a separate goal ID and
 an active/ended status if historical goals become necessary.
+
+### DemoProgress
+
+`DemoProgress` holds a JSON snapshot for either `goal` or `progress`, with a
+composite `(studentId, category)` key and optimistic revision. Progress holds
+the ordered itinerary and quest task/evidence/reward state. This is demo-only
+storage, not a substitute for account ownership or RLS.
 
 ### Recommendation
 
@@ -173,6 +218,7 @@ Student 1 ──── 0..* StudentCourse 0..* ──── 1 Course
 Course 1 ──── 0..* CourseSkill 0..* ──── 1 Skill
 CareerRoadmap 1 ──── 0..* RoadmapSkill 0..* ──── 1 Skill
 Student 1 ──── 0..1 StudentCareerGoal
+Student 1 ──── 0..* DemoProgress
 CareerRoadmap 1 ──── 0..* StudentCareerGoal
 Employer 1 ──── 0..* StudentCareerGoal
 Skill 1 ──── 0..* Recommendation
@@ -187,10 +233,11 @@ Skill 1 ──── 0..* Recommendation
 | `course.skillIds[]` | `CourseSkill` |
 | `careerRoadmaps[]` in `src/data/careerGoals.ts` | `CareerRoadmap` |
 | `roadmap.skillIds[]` | `RoadmapSkill` |
-| `employerProfiles[]` in `src/data/careerGoals.ts` | `Employer` |
+| Existing illustrative employer records | `Employer` (not seeded) |
 | Recommendation data in `src/data/recommendations.ts` | `Recommendation` |
 | `completedCourseIds` in `courseSelectionStore.ts` | `StudentCourse` |
-| Selected roadmap and employer IDs | `StudentCareerGoal` |
+| Selected roadmap and employer IDs | `DemoProgress` (`goal`) |
+| Itinerary, quest tasks, evidence, and rewards | `DemoProgress` (`progress`) |
 | `targetProfile` and skill comparison results | Derived query results |
 
 Stable IDs already used by the catalog, such as `backend-developer`, should
@@ -199,7 +246,7 @@ remain unchanged when the seed data is created.
 ## Integrity and deletion rules
 
 - Deleting a student cascades to that student's `StudentCourse` and
-  `StudentCareerGoal` records.
+  `StudentCareerGoal` and `DemoProgress` records.
 - Deleting a course, skill, roadmap, or employer is restricted when dependent
   records exist.
 - Course-skill and roadmap-skill mappings may be changed only as intentional
@@ -233,9 +280,11 @@ credentials or private connection strings.
 | Team member | Operation | Result |
 | --- | --- | --- |
 | Kaushal Gajula (local environment) | Migration status, seed, API add, duplicate and invalid-course rejection, API restart/retrieve, remove | Passed |
+| Sprint 3 local catalog refresh | Seeded the sourced catalog, demo student, and illustrative employers; confirmed active recommendations are served | Passed; local development database only |
 | Kaushal Gajula (Supabase development project) | Applied migration and seed; API add, duplicate and invalid-course rejection, API restart/retrieve, remove, temporary-student cleanup | Passed |
-| Teammate 2 | Pending individual verification | Pending |
-| Teammate 3 | Pending individual verification | Pending |
+| Carter Hofmann (local environment) | PostgreSQL setup, migration and seed, `npm run test:db` | Passed; see [individual contribution details](https://github.com/kgajula1-stack/NinerSkillsQuest/blob/sprint-2/docs/Member-Contribution-Details/carter-details.md) |
+| Jed Duncan (local environment) | PostgreSQL setup, migration and seed, `npm run test:db` | Passed; see [individual contribution details](https://github.com/kgajula1-stack/NinerSkillsQuest/blob/sprint-2/docs/Member-Contribution-Details/jed-details.md) |
+| Carter Hofmann and Jed Duncan (shared Supabase project) | Shared-project connection and operations | Not verified |
 
 ## Database choice
 
@@ -245,10 +294,11 @@ recommendations. PostgreSQL provides foreign keys and composite constraints,
 while Prisma provides typed access, migration files, and a reproducible seed
 workflow.
 
-The verified configurations include local PostgreSQL and a Supabase
-development project. Team agreement and other members' access are still
-pending. Keep connection credentials in each member's local `.env` file and
-never commit or post them.
+The verified configurations include local PostgreSQL for each member and a
+Supabase development project verified by Kaushal. The shared project is not
+verified for Carter or Jed; local test results do not establish hosted access.
+Keep connection credentials in each member's local `.env` file and never
+commit or post them.
 
 ## Teammate installation and local setup
 
@@ -336,14 +386,24 @@ Run the following commands from the repository root:
 
 ```powershell
 npm run db:generate
-npm run db:migrate -- --name init
+npm run db:migrate:deploy
 npm run db:seed
 npm run build
 ```
 
-`npm run db:migrate` applies the committed Prisma migrations. The seed command
-loads the illustrative catalog, roadmap, employer, and recommendation data.
-The seed is repeatable and uses upserts for reference records.
+`npm run db:migrate:deploy` applies committed Prisma migrations without
+creating a new migration. The seed loads the sourced catalog, app-curated
+roadmap mappings, illustrative demo employers, and linked recommendations in
+a transaction. It upserts the fixed demo student and current reference data,
+preserves extra course and roadmap mappings, and marks stale
+recommendations inactive rather than deleting them. It does not create student
+selections or progress.
+
+To update the catalog, roadmaps, mappings, and new-skill recommendations
+without writing student or employer records or deactivating unrelated
+recommendations, use `npx tsx prisma\seed.ts --catalog-only`. Existing
+extra mappings are preserved; seeded records and matching mapping metadata
+are upserted.
 
 ### 6. Verify access
 
@@ -382,6 +442,12 @@ loads, adds, and removes selections through the Prisma API and PostgreSQL.
 The API validates unknown course IDs and returns a conflict for duplicate
 selections. The browser does not connect directly to PostgreSQL.
 
+The browser also loads courses, skills, roadmaps, employers, and learning
+recommendations from the API's `/api/catalog` endpoint. The seed script uses
+the files in `src/data/` to populate PostgreSQL; the browser does not import
+those files for runtime catalog data. Shared demo goals and progress are stored
+in PostgreSQL; old browser-local records are not imported.
+
 ### Run the database API integration test
 
 Set `DATABASE_URL_TEST` in the current shell to a migrated and seeded
@@ -401,36 +467,13 @@ team runs.
 
 ## Supabase development database
 
-A Supabase PostgreSQL development project has been configured using the direct
-connection option from the dashboard's **Connect** dialog. The initial Prisma
-migration and illustrative seed data are applied. The seed includes a demo
-student and catalog/reference records; no local course selections were
-transferred.
-
-To connect the API to Supabase, set `DATABASE_URL` in the local, ignored
-`.env` to the connection string copied from Supabase. Do not paste the actual
-URL or password into source files, issues, screenshots, or chat. Preserve the
-local database URL separately if you still need to switch back to local
-PostgreSQL. Direct connections may require IPv6; if a teammate cannot connect,
-select the Session pooler in the Supabase dashboard and use its connection
-string instead.
-
-For a new deployment of committed migrations to the hosted development
-database, run:
-
-```powershell
-npm run db:migrate:deploy
-```
-
-Seed only illustrative records with:
-
-```powershell
-npm run db:seed
-```
-
-The seed refreshes course-skill and roadmap-skill mappings for the seeded
-catalog. Do not rerun it if those mappings have been intentionally edited in
-Supabase.
+The existing development project was verified with the previous schema and
+illustrative seed. The new sourced-catalog migration and seed are local-only and
+have not been applied to Supabase. Do not deploy the shared demo API or its
+progress table to a hosted project for real users: authentication, RLS,
+least-privilege grants, and per-user access tests are future work. Review the
+remote migration history and target and obtain explicit confirmation before
+any hosted changes. Never put connection credentials in source files or chat.
 
 ## Teammate connection options
 
@@ -461,9 +504,7 @@ npm run db:seed
 ```
 
 Commit `prisma/schema.prisma` and the new `prisma/migrations/` directory.
-For the hosted Supabase development database, apply already-committed
-migrations with `npm run db:migrate:deploy`. Teammates then pull the changes
-and apply them to their own local database with:
+Teammates can pull the changes and apply them to their own local database with:
 
 ```powershell
 npm install

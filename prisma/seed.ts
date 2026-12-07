@@ -1,24 +1,31 @@
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, type Prisma } from "@prisma/client";
 import { courses, skills } from "../src/data/catalog";
 import { careerRoadmaps, employerProfiles } from "../src/data/careerGoals";
 import { recommendationCatalog } from "../src/data/recommendations";
+import { roadmapSkills } from "../src/data/roadmapSkills";
 
 const prisma = new PrismaClient();
 const DEMO_STUDENT_ID = "00000000-0000-0000-0000-000000000001";
+const verifiedAt = new Date("2026-12-07T00:00:00Z");
+const mappingBasis = "App-maintained suggestion; not a verified learning outcome.";
+const catalogOnly = process.argv.includes("--catalog-only");
+const newSkillIds = new Set(roadmapSkills.map(({ id }) => id));
 
-async function main(): Promise<void> {
-  await prisma.student.upsert({
-    where: { id: DEMO_STUDENT_ID },
-    update: { email: "demo@niner-skills-quest.local", displayName: "Demo Student" },
-    create: {
-      id: DEMO_STUDENT_ID,
-      email: "demo@niner-skills-quest.local",
-      displayName: "Demo Student",
-    },
-  });
+async function seedReferenceData(tx: Prisma.TransactionClient): Promise<void> {
+  if (!catalogOnly) {
+    await tx.student.upsert({
+      where: { id: DEMO_STUDENT_ID },
+      update: { email: "demo@niner-skills-quest.local", displayName: "Demo Student" },
+      create: {
+        id: DEMO_STUDENT_ID,
+        email: "demo@niner-skills-quest.local",
+        displayName: "Demo Student",
+      },
+    });
+  }
 
   for (const skill of skills) {
-    await prisma.skill.upsert({
+    await tx.skill.upsert({
       where: { id: skill.id },
       update: { name: skill.name },
       create: { id: skill.id, name: skill.name },
@@ -26,64 +33,76 @@ async function main(): Promise<void> {
   }
 
   for (const course of courses) {
-    await prisma.course.upsert({
+    await tx.course.upsert({
       where: { id: course.id },
-      update: { code: course.code, title: course.title },
-      create: { id: course.id, code: course.code, title: course.title },
+      update: { code: course.code, title: course.title, sourceUrl: course.sourceUrl, catalogYear: course.catalogYear, credits: course.credits, verifiedAt },
+      create: { id: course.id, code: course.code, title: course.title, sourceUrl: course.sourceUrl, catalogYear: course.catalogYear, credits: course.credits, verifiedAt },
     });
 
-    await prisma.courseSkill.deleteMany({ where: { courseId: course.id } });
-    await prisma.courseSkill.createMany({
-      data: course.skillIds.map((skillId) => ({
-        courseId: course.id,
-        skillId,
-      })),
-      skipDuplicates: true,
-    });
+    for (const skillId of course.skillIds) {
+      await tx.courseSkill.upsert({
+        where: { courseId_skillId: { courseId: course.id, skillId } },
+        update: { basis: mappingBasis },
+        create: { courseId: course.id, skillId, basis: mappingBasis },
+      });
+    }
   }
 
   for (const roadmap of careerRoadmaps) {
-    await prisma.careerRoadmap.upsert({
+    await tx.careerRoadmap.upsert({
       where: { id: roadmap.id },
-      update: { name: roadmap.name, description: roadmap.description },
+      update: { name: roadmap.name, description: roadmap.description, sourceUrl: roadmap.sourceUrl, verifiedAt },
       create: {
         id: roadmap.id,
         name: roadmap.name,
         description: roadmap.description,
+        sourceUrl: roadmap.sourceUrl,
+        verifiedAt,
       },
     });
 
-    await prisma.roadmapSkill.deleteMany({ where: { roadmapId: roadmap.id } });
-    await prisma.roadmapSkill.createMany({
-      data: roadmap.skillIds.map((skillId) => ({
-        roadmapId: roadmap.id,
-        skillId,
-      })),
-      skipDuplicates: true,
-    });
+    for (const skillId of roadmap.skillIds) {
+      await tx.roadmapSkill.upsert({
+        where: { roadmapId_skillId: { roadmapId: roadmap.id, skillId } },
+        update: { basis: mappingBasis },
+        create: { roadmapId: roadmap.id, skillId, basis: mappingBasis },
+      });
+    }
   }
 
-  for (const employer of employerProfiles) {
-    await prisma.employer.upsert({
-      where: { id: employer.id },
-      update: {
-        name: employer.name,
-        location: employer.location,
-        industry: employer.industry,
-      },
-      create: employer,
+  if (!catalogOnly) {
+    for (const employer of employerProfiles) {
+      await tx.employer.upsert({
+        where: { id: employer.id },
+        update: {
+          name: employer.name,
+          location: employer.location,
+          industry: employer.industry,
+        },
+        create: employer,
+      });
+    }
+
+    // The checked-in recommendation catalog is authoritative for the full seed.
+    await tx.recommendation.updateMany({
+      where: { active: true },
+      data: { active: false },
     });
   }
 
   for (const recommendation of recommendationCatalog) {
+    if (catalogOnly && !newSkillIds.has(recommendation.skillId)) continue;
     for (const elective of recommendation.electives) {
-      await prisma.recommendation.upsert({
+      await tx.recommendation.upsert({
         where: { id: `elective:${recommendation.skillId}:${elective.code}` },
         update: {
           skillId: recommendation.skillId,
           type: "elective",
           title: `${elective.code}: ${elective.title}`,
           url: elective.url,
+          active: true,
+          sourceUrl: elective.url,
+          verifiedAt,
         },
         create: {
           id: `elective:${recommendation.skillId}:${elective.code}`,
@@ -91,18 +110,24 @@ async function main(): Promise<void> {
           type: "elective",
           title: `${elective.code}: ${elective.title}`,
           url: elective.url,
+          active: true,
+          sourceUrl: elective.url,
+          verifiedAt,
         },
       });
     }
 
     for (const resource of recommendation.resources) {
-      await prisma.recommendation.upsert({
+      await tx.recommendation.upsert({
         where: { id: `resource:${recommendation.skillId}:${resource.title}` },
         update: {
           skillId: recommendation.skillId,
           type: "practice-resource",
           title: resource.title,
           url: resource.url,
+          active: true,
+          sourceUrl: resource.url,
+          verifiedAt,
         },
         create: {
           id: `resource:${recommendation.skillId}:${resource.title}`,
@@ -110,10 +135,17 @@ async function main(): Promise<void> {
           type: "practice-resource",
           title: resource.title,
           url: resource.url,
+          active: true,
+          sourceUrl: resource.url,
+          verifiedAt,
         },
       });
     }
   }
+}
+
+async function main(): Promise<void> {
+  await prisma.$transaction(seedReferenceData, { timeout: 30000 });
 }
 
 main()

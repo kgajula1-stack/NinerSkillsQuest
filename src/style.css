@@ -760,6 +760,356 @@ select {
   clip-path: inset(50%);
 }
 
+.page-navigation {
+  gap: 2px;
+}
+
+.page-navigation a {
+  flex-basis: 18%;
+}
+
+.dashboard,
+.itinerary-workflow,
+.quests-workflow,
+.quest-detail-workflow,
+.profile-workflow {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dashboard-card,
+.quest-card,
+.quest-detail-card,
+.profile-summary,
+.profile-skill-progress,
+.resume-export,
+.empty-state {
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: #fff;
+}
+
+.readiness-card,
+.profile-summary,
+.profile-skill-progress,
+.resume-export,
+.quest-detail-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.readiness-card h2,
+.dashboard-card h2,
+.profile-workflow h2,
+.quest-detail-card h2 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 15px;
+}
+
+.readiness-card p,
+.dashboard-card p,
+.profile-workflow p,
+.quest-detail-card p {
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.readiness-card p,
+.dashboard-card p,
+.profile-workflow p,
+.quest-detail-card p {
+  margin: 0;
+}
+
+.section-heading-row,
+.dashboard-actions {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.section-heading-row > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.readiness-value,
+.profile-xp {
+  color: var(--color-green);
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.readiness-progress {
+  width: 100%;
+  height: 12px;
+  accent-color: var(--color-green);
+}
+
+.dashboard-actions > * {
+  flex: 1;
+}
+
+.dashboard-action {
+  color: inherit;
+  text-decoration: none;
+}
+
+.dashboard-action h2 {
+  margin-bottom: 8px;
+}
+
+.dashboard-action span,
+.text-link {
+  color: var(--color-green);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.dashboard-action:focus-visible,
+.text-link:focus-visible,
+.quest-card a:focus-visible,
+.breadcrumbs a:focus-visible,
+.skill-quest-link:focus-visible {
+  outline: 3px solid #9bc7aa;
+  outline-offset: 2px;
+}
+
+.skill-quest-link {
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--color-green);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.itinerary-list,
+.quest-list,
+.badge-list,
+.quest-task-list,
+.quest-resource-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.itinerary-item,
+.quest-card,
+.badge-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: #faf9f6;
+}
+
+.itinerary-item.is-complete {
+  border-color: #b7d9c2;
+  background: var(--color-green-soft);
+}
+
+.itinerary-item-copy,
+.quest-card > div,
+.badge-card > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.itinerary-item h3,
+.quest-card h2,
+.badge-card h3 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.itinerary-item p,
+.quest-card p,
+.badge-card p,
+.itinerary-item a,
+.quest-card a,
+.badge-card a {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.itinerary-item a,
+.quest-card h2 a,
+.badge-card a {
+  color: var(--color-green);
+  text-underline-offset: 2px;
+}
+
+.itinerary-controls,
+.quest-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.itinerary-controls button:disabled {
+  color: #999;
+  cursor: not-allowed;
+}
+
+.next-activity-label,
+.quest-skill,
+.verification-status {
+  color: var(--color-green) !important;
+  font-size: 10px !important;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.quest-card h2 {
+  margin: 0;
+}
+
+.quest-card-actions .button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 7px 10px;
+  color: var(--color-green);
+  font-size: 11px;
+  text-decoration: none;
+}
+
+.breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  color: var(--color-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.breadcrumbs a {
+  color: var(--color-green);
+}
+
+.quest-detail-card h3 {
+  margin: 4px 0;
+  font-size: 13px;
+}
+
+.quest-reward-summary {
+  padding: 12px;
+  border-radius: 5px;
+  background: var(--color-purple-soft);
+  color: var(--color-purple) !important;
+}
+
+.quest-task-list li {
+  padding: 10px;
+  border-radius: 5px;
+  background: var(--color-surface-soft);
+}
+
+.quest-task-list label {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  color: var(--color-text);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.quest-task-list input {
+  margin-top: 2px;
+  accent-color: var(--color-green);
+}
+
+.quest-resource-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.quest-resource-list a {
+  color: var(--color-green);
+  font-size: 12px;
+  text-underline-offset: 2px;
+}
+
+.quest-evidence-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.verification-status {
+  text-transform: none;
+}
+
+.profile-xp {
+  margin: 0;
+}
+
+.resume-export textarea {
+  width: 100%;
+  min-height: 90px;
+  padding: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 5px;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.resume-export textarea:focus-visible {
+  outline: 3px solid #9bc7aa;
+  outline-offset: 2px;
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.empty-state p,
+.empty-state h2 {
+  margin: 0;
+}
+
 @media (max-width: 480px) {
   .app-shell {
     gap: 20px;
@@ -786,5 +1136,22 @@ select {
 
   .goal-fields {
     grid-template-columns: 1fr;
+  }
+
+  .page-navigation a {
+    flex-basis: 28%;
+  }
+
+  .section-heading-row,
+  .dashboard-actions,
+  .itinerary-item,
+  .quest-card,
+  .badge-card {
+    flex-direction: column;
+  }
+
+  .itinerary-controls,
+  .quest-card-actions {
+    justify-content: flex-start;
   }
 }

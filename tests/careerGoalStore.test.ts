@@ -15,9 +15,13 @@ function createStorage(initialValue: string | null = null) {
   };
 }
 
+function createStore(storage: Pick<Storage, "getItem" | "setItem">) {
+  return new CareerGoalStore(storage, careerRoadmaps, employerProfiles);
+}
+
 describe("career goal state", () => {
   it("starts without a target profile and prompts for both required selections", () => {
-    const store = new CareerGoalStore(createStorage());
+    const store = createStore(createStorage());
 
     expect(store.getState().selectedRoadmap).toBeNull();
     expect(store.getState().selectedEmployer).toBeNull();
@@ -26,7 +30,7 @@ describe("career goal state", () => {
 
   it("creates and persists a target profile from supported selections", () => {
     const storage = createStorage();
-    const store = new CareerGoalStore(storage);
+    const store = createStore(storage);
 
     store.selectRoadmap(careerRoadmaps[0].id);
     expect(store.getState().targetProfile).toBeNull();
@@ -38,12 +42,12 @@ describe("career goal state", () => {
       skillIds: careerRoadmaps[0].skillIds,
     });
 
-    const restoredStore = new CareerGoalStore(storage);
+    const restoredStore = createStore(storage);
     expect(restoredStore.getState().targetProfile).toEqual(store.getState().targetProfile);
   });
 
   it("updates either selection and clears the target profile when a required selection is removed", () => {
-    const store = new CareerGoalStore(createStorage());
+    const store = createStore(createStorage());
     store.selectRoadmap(careerRoadmaps[0].id);
     store.selectEmployer(employerProfiles[0].id);
 
@@ -60,7 +64,7 @@ describe("career goal state", () => {
   });
 
   it("ignores unsupported choices", () => {
-    const store = new CareerGoalStore(createStorage());
+    const store = createStore(createStorage());
 
     store.selectRoadmap("unsupported-roadmap");
     store.selectEmployer("unsupported-employer");
@@ -76,7 +80,7 @@ describe("career goal state", () => {
         selectedEmployerId: employerProfiles[0].id,
       }),
     );
-    const store = new CareerGoalStore(storage);
+    const store = createStore(storage);
 
     expect(store.getState().selectedRoadmapId).toBeNull();
     expect(store.getState().selectedEmployerId).toBe(employerProfiles[0].id);
@@ -92,7 +96,7 @@ describe("career goal state", () => {
   });
 
   it("reports malformed saved data without blocking new selections", () => {
-    const store = new CareerGoalStore(createStorage("{not json"));
+    const store = createStore(createStorage("{not json"));
 
     expect(store.getState().persistenceMessage).toMatch(/invalid and has been ignored/i);
     store.selectRoadmap(careerRoadmaps[0].id);
@@ -101,20 +105,22 @@ describe("career goal state", () => {
   });
 
   it("reports storage read and write failures while keeping session state usable", () => {
-    const readFailureStore = new CareerGoalStore({
+    const readFailureStorage = {
       getItem: (_key: string) => {
         throw new Error("storage is blocked");
       },
       setItem: (_key: string, _value: string) => undefined,
-    });
+    };
+    const readFailureStore = createStore(readFailureStorage);
     expect(readFailureStore.getState().persistenceMessage).toMatch(/could not be loaded/i);
 
-    const writeFailureStore = new CareerGoalStore({
+    const writeFailureStorage = {
       getItem: (_key: string) => null,
       setItem: (_key: string, _value: string) => {
         throw new Error("storage is full");
       },
-    });
+    };
+    const writeFailureStore = createStore(writeFailureStorage);
     writeFailureStore.selectRoadmap(careerRoadmaps[0].id);
 
     expect(writeFailureStore.getState().selectedRoadmapId).toBe(careerRoadmaps[0].id);

@@ -5,21 +5,25 @@ separate from the Sprint 1 team deliverables document.
 
 ## Overall completion snapshot
 
-**Last updated: November 15, 2026**
+**Last updated: December 7, 2026**
 
-The implementation and local verification work is substantially complete, but
-the Sprint 2 submission is not complete yet.
+The Sprint 2 implementation is complete and the `sprint-2` release is
+published. The database persistence story and evidence-reconciliation issue
+are closed. Remaining follow-up is deciding how to address the documented
+Prisma major-upgrade findings and confirming whether every teammate can access
+the shared Supabase development database.
 
 | Area | Current status |
 | --- | --- |
-| Database-backed course feature, schema, migration, seed, local and Supabase verification | Complete |
+| Database-backed course feature, schema, migration, seed, local verification, and owner Supabase verification | Complete |
 | UML sources and rendered diagrams | Complete |
 | Unit tests, database API integration test, lint, and production build | Complete |
 | Credential ignore rules and placeholder environment file | Complete |
-| Supabase project configured; teammate access and contributions | In progress |
-| GitHub issue/project evidence review | In progress |
-| Sprint 2 release | Pending |
-| Dependency audit findings | Needs review before release |
+| Consistent local PostgreSQL setup and individual database-test evidence | Complete |
+| Shared Supabase access for teammates other than the owner | Not verified |
+| Sprint 2 database story #24 and evidence reconciliation #25 | Complete |
+| Sprint 2 release | Published |
+| Fresh dependency audit and compatible fixes | Complete; remaining Prisma major-upgrade findings documented in #26 |
 
 Figma MCP evidence is treated as accepted based on the student's confirmation.
 No score prediction is made here; the instructor determines grading.
@@ -30,6 +34,7 @@ No score prediction is made here; the instructor determines grading.
 - **In progress**: implementation exists, but team evidence or further review is
   still needed.
 - **Pending**: deliverable has not been completed or verified.
+- **Not verified**: the document does not claim that the operation was tested.
 
 ## Part 1: ORM and UML
 
@@ -52,7 +57,8 @@ selection handling, retrieval after an API restart, and removal.
 | Select and justify database/ORM | Complete | PostgreSQL and Prisma are documented in [database setup](./database-setup.md) |
 | Configure schema and migrations | Complete | Prisma schema and initial migration are committed |
 | Seed development data | Complete | `npm run db:seed` completed for local PostgreSQL and Supabase |
-| Verify local and hosted database connections | Complete | Local PostgreSQL and Supabase connections succeeded |
+| Verify owner local and hosted database connections | Complete | Kaushal verified local PostgreSQL and the Supabase development project |
+| Verify teammate access to the shared Supabase project | Not verified | Carter's and Jed's documented tests used their local PostgreSQL databases; see [team verification](./database-setup.md#team-verification-table) |
 | Document setup and run instructions | Complete | [Database setup](./database-setup.md) |
 
 The committed migration was deployed to the new Supabase project, then the
@@ -64,12 +70,12 @@ selections.
 
 | Requirement | Status | Evidence / next action |
 | --- | --- | --- |
-| Agree on shared or consistent local database setup | In progress | Supabase project is configured; confirm the team will use it as the shared development database |
-| Verify each teammate can connect and perform database operations | In progress | The [database verification table](./database-setup.md) records owner verification; other members remain pending |
+| Provide a consistent local database setup | Complete | Each member can use PostgreSQL with the same committed Prisma migrations and seed workflow in the [database setup guide](./database-setup.md) |
+| Record individual local database operations | Complete | Local PostgreSQL setup and `npm run test:db` results are recorded in [Kaushal's](https://github.com/kgajula1-stack/NinerSkillsQuest/blob/sprint-2/docs/Member-Contribution-Details/kaushal-details.md), [Carter's](https://github.com/kgajula1-stack/NinerSkillsQuest/blob/sprint-2/docs/Member-Contribution-Details/carter-details.md), and [Jed's](https://github.com/kgajula1-stack/NinerSkillsQuest/blob/sprint-2/docs/Member-Contribution-Details/jed-details.md) contribution details |
+| Confirm each teammate can access the shared Supabase database | Not verified | Kaushal's development-project verification is recorded in the [database setup guide](./database-setup.md); Carter's and Jed's evidence covers their local databases, not shared Supabase access |
 
-Do not record teammate connectivity or test results unless that teammate
-actually performed the verification. Ask the instructor about an approved
-alternative if the team cannot complete its shared requirements.
+Local database verification does not imply shared-database access. Do not
+record Supabase access unless a teammate has actually tested it.
 
 ## Part 4: Credential protection
 
@@ -87,7 +93,7 @@ alternative if the team cannot complete its shared requirements.
 | Implement completed-course persistence through Prisma API | Complete | [Course API](../server/api.mjs); [course-selection store](../src/state/courseSelectionStore.ts) |
 | Validate successful and invalid/duplicate operations | Complete | [Database API integration test](../tests/apiDatabase.integration.mjs) |
 | Verify add, API restart/retrieve, and remove | Complete | Local integration test and Supabase smoke test passed using temporary students that were cleaned up |
-| Link the work to a Sprint 2 issue with matching acceptance criteria | In progress | Confirm the selected GitHub issue explicitly requires database persistence and restart behavior |
+| Link the work to a Sprint 2 issue with matching acceptance criteria | Complete | [Issue #24](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/24) records the completed story and verification |
 
 The API uses a fixed demo student ID and is not authentication or account
 isolation. Do not use it with real student data.
@@ -96,40 +102,51 @@ isolation. Do not use it with real student data.
 
 | Requirement | Status | Evidence / next action |
 | --- | --- | --- |
-| Each member makes a meaningful Sprint 2 commit | In progress | Existing Sprint 2 commits are present for the repository owner; verify every teammate's own contribution |
-| Issues and Project board reflect Sprint 2 work | In progress | Review assignees, acceptance criteria, statuses, and linked commits/PRs on GitHub |
+| Record each member's contribution and database-test evidence | Complete | See the contribution details linked in Part 3; database/evidence reconciliation is tracked as closed [issue #25](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/25) |
+| Link the persistence implementation to its commit and issue | Complete | [Implementation commit](https://github.com/kgajula1-stack/NinerSkillsQuest/commit/d80ee0aed5093e0620c0d2ab692cebee9e3fe1f4); [database story #24](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/24) |
+| Link supporting teammate-verification documentation | Complete | [Carter's verification-details commit](https://github.com/kgajula1-stack/NinerSkillsQuest/commit/048ff9b2c29e6a875aace1afce6192bcb9e0c03f); [team evidence/document organization commit](https://github.com/kgajula1-stack/NinerSkillsQuest/commit/11e451d3c0fb54370b17e4cca117def2a5597153) |
+| Keep contribution claims within the available evidence | Complete | Local tests are not presented as shared Supabase access; Jed's defunct branch is not presented as part of the release; the fixed demo student is not represented as real authentication |
 
-Local changes that have not been committed do not count as submitted commit
-evidence. Do not create commits under another member's identity.
+Do not create commits under another member's identity. The separate
+`databasetesting-jed` branch is documented as defunct and is not part of the
+published Sprint 2 release.
 
 ## Part 7: Automated tests and code quality
 
 | Check | Status | Result |
 | --- | --- | --- |
-| Unit tests: `npm test` | Complete | Passed: 34 tests across 8 files |
-| Database API test: `npm run test:db` | Complete | Passed: add, duplicate rejection, invalid-course rejection, API restart/retrieve, remove, and missing-selection rejection |
-| Lint: `npm run lint` | Complete | Passed |
-| Production build: `npm run build` | Complete | Passed: TypeScript check and Vite production build |
+| Unit tests: `npm test` | Complete | Passed on November 17, 2026: 34 tests across 8 files |
+| Database API test: `npm run test:db` | Complete (recorded release verification) | Passed: add, duplicate rejection, invalid-course rejection, API restart/retrieve, remove, and missing-selection rejection |
+| Lint: `npm run lint` | Complete | Passed on November 17, 2026 |
+| Production build: `npm run build` | Complete | Passed on November 17, 2026: TypeScript check and Vite production build |
 
 `DATABASE_URL_TEST` should point to a dedicated local test database for
-repeatable runs. Do not run `npm run test:db` against the shared Supabase
-database; the separate Supabase smoke test used a temporary student and
-removed it during cleanup.
+repeatable runs. The database integration test was not rerun while updating
+this document; its result above is the recorded release verification. Do not
+run `npm run test:db` against the shared Supabase database; the separate
+Supabase smoke test used a temporary student and removed it during cleanup.
 
 ## Part 8: Sprint 2 release
 
-| Requirement | Status | Next action |
+| Requirement | Status | Evidence |
 | --- | --- | --- |
-| Create a Sprint 2 tag and GitHub release | Pending | Confirm no release already exists, then create the tag/release after final checks |
-| Summarize stories, database status, tests, limitations, and run instructions | Pending | Include these details in the release notes |
-| Ensure release matches submitted implementation | Pending | Tag the final tested commit |
+| Create a Sprint 2 tag and GitHub release | Complete | [Published `sprint-2` release](https://github.com/kgajula1-stack/NinerSkillsQuest/releases/tag/sprint-2), tagged at [commit `c5af211`](https://github.com/kgajula1-stack/NinerSkillsQuest/commit/c5af2112bd8f17b200d9125afdf63d3181663c7a) |
+| Link the database story and implementation | Complete | [Issue #24](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/24); implementation commit [`d80ee0a`](https://github.com/kgajula1-stack/NinerSkillsQuest/commit/d80ee0aed5093e0620c0d2ab692cebee9e3fe1f4) |
+| Publish setup, tests, limitations, and UML evidence | Complete | See [database setup](./database-setup.md), [AI design review](./ai-design-review.md), and [UML artifacts](./uml/README.md) |
 
-No local Sprint 2 release tag was found during the repository check. Remote
-GitHub release status has not been verified.
+The release is published. This document distinguishes that completed release
+from the remaining post-release dependency audit and shared-access follow-up.
 
-## Known issue to review before release
+## Post-release follow-up: dependency audit
 
-`npm audit` reported 10 vulnerabilities: 7 moderate and 3 high. The high
-findings include the existing Prisma 6 dependency; the reported Prisma fix
-requires a major-version upgrade. No Prisma major upgrade was performed as
-part of this Sprint 2 work.
+A fresh `npm audit` reported 12 findings (7 moderate, 4 high, and 1 critical).
+Compatible dependency updates removed the 7 moderate findings and the critical
+`cross-spawn` finding. Four high findings remain in the Prisma 6 CLI/config
+dependency chain; npm reports Prisma 7.10.1 as the available fix, which is a
+major upgrade. The affected chain is documented as development/CLI tooling,
+but `npm audit --omit=dev` still reports it, so the production-only audit is
+not recorded as clean. No major upgrade was attempted without a Prisma 7
+migration review and a configured database integration-test environment. See
+[dependency audit results](./dependency-audit-results.md) for the findings,
+runtime assessment, compatible fixes, and upgrade plan tracked by open
+[issue #26](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/26).

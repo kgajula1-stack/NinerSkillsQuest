@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { execFile } from "node:child_process";
 import { after, test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { PrismaClient } from "@prisma/client";
 import { createApiServer } from "../server/api.mjs";
 
@@ -14,8 +17,70 @@ const prisma = new PrismaClient({
   datasources: { db: { url: databaseUrl } },
 });
 
+const execFileAsync = promisify(execFile);
+
 after(async () => {
   await prisma.$disconnect();
+});
+
+test("catalog-only seed preserves extra mappings and unrelated records across reruns", async () => {
+  const suffix = randomUUID();
+  const skillId = `seed-test-${suffix}`;
+  const studentId = randomUUID();
+  const employerId = `seed-test-${suffix}`;
+  const recommendationId = `seed-test-${suffix}`;
+  const courseId = "itcs-2214";
+  const roadmapId = "backend-developer";
+
+  try {
+    await prisma.skill.create({ data: { id: skillId, name: skillId } });
+    await prisma.courseSkill.create({ data: { courseId, skillId, basis: "Additional mapping" } });
+    await prisma.roadmapSkill.create({ data: { roadmapId, skillId, basis: "Additional mapping" } });
+    await prisma.recommendation.create({
+      data: { id: recommendationId, skillId, type: "practice-resource", title: "Extra", url: "https://example.com", active: true },
+    });
+    await prisma.student.create({ data: { id: studentId, email: `${suffix}@example.com`, displayName: "Seed test" } });
+    await prisma.employer.create({ data: { id: employerId, name: employerId, location: "Test", industry: "Test" } });
+    await prisma.studentCourse.create({ data: { studentId, courseId, completedAt: new Date("2020-01-01T00:00:00Z") } });
+    await prisma.studentCareerGoal.create({ data: { studentId, roadmapId, employerId } });
+    await prisma.demoProgress.create({ data: { studentId, category: "goal", data: { example: true } } });
+
+    const snapshot = async () => ({
+      students: await prisma.student.findMany({ orderBy: { id: "asc" } }),
+      employers: await prisma.employer.findMany({ orderBy: { id: "asc" } }),
+      selections: await prisma.studentCourse.findMany({ orderBy: [{ studentId: "asc" }, { courseId: "asc" }] }),
+      goals: await prisma.studentCareerGoal.findMany({ orderBy: { studentId: "asc" } }),
+      progress: await prisma.demoProgress.findMany({ orderBy: [{ studentId: "asc" }, { category: "asc" }] }),
+      extraRecommendation: await prisma.recommendation.findUniqueOrThrow({ where: { id: recommendationId } }),
+      courseMapping: await prisma.courseSkill.findUniqueOrThrow({ where: { courseId_skillId: { courseId, skillId } } }),
+      roadmapMapping: await prisma.roadmapSkill.findUniqueOrThrow({ where: { roadmapId_skillId: { roadmapId, skillId } } }),
+    });
+    const before = await snapshot();
+    const runSeed = () => execFileAsync(process.execPath, [
+      fileURLToPath(new URL("../node_modules/tsx/dist/cli.mjs", import.meta.url)),
+      fileURLToPath(new URL("../prisma/seed.ts", import.meta.url)),
+      "--catalog-only",
+    ], { env: { ...process.env, DATABASE_URL: databaseUrl } });
+    await runSeed();
+    assert.deepEqual(await snapshot(), before);
+    const counts = await Promise.all([
+      prisma.course.count(), prisma.skill.count(), prisma.careerRoadmap.count(),
+      prisma.courseSkill.count(), prisma.roadmapSkill.count(), prisma.recommendation.count(),
+    ]);
+    await runSeed();
+    assert.deepEqual(await snapshot(), before);
+    assert.deepEqual(await Promise.all([
+      prisma.course.count(), prisma.skill.count(), prisma.careerRoadmap.count(),
+      prisma.courseSkill.count(), prisma.roadmapSkill.count(), prisma.recommendation.count(),
+    ]), counts);
+  } finally {
+    await prisma.student.deleteMany({ where: { id: studentId } });
+    await prisma.employer.deleteMany({ where: { id: employerId } });
+    await prisma.recommendation.deleteMany({ where: { id: recommendationId } });
+    await prisma.courseSkill.deleteMany({ where: { courseId, skillId } });
+    await prisma.roadmapSkill.deleteMany({ where: { roadmapId, skillId } });
+    await prisma.skill.deleteMany({ where: { id: skillId } });
+  }
 });
 
 test("course API persists selections and validates database operations", async () => {
@@ -31,6 +96,7 @@ test("course API persists selections and validates database operations", async (
       server.once("error", reject);
       server.listen(0, "127.0.0.1", resolve);
     });
+
     const address = server.address();
     assert.ok(address && typeof address === "object");
     baseUrl = `http://127.0.0.1:${address.port}`;
@@ -105,6 +171,79 @@ test("course API persists selections and validates database operations", async (
     assert.equal(missingRemovalResponse.status, 404);
   } finally {
     await stopServer();
+    await prisma.student.delete({ where: { id: studentId } });
+  }
+});
+
+test("demo progress persists and rejects stale revisions", async () => {
+  const protection = await prisma.$queryRaw`
+    SELECT c.relrowsecurity,
+      EXISTS (SELECT 1 FROM aclexplode(COALESCE(c.relacl, acldefault('r', c.relowner))) acl
+              WHERE acl.grantee = 0) AS public_grants,
+      EXISTS (SELECT 1 FROM pg_roles r
+              WHERE r.rolname IN ('anon', 'authenticated', 'service_role')
+                AND (EXISTS (SELECT 1 FROM aclexplode(COALESCE(c.relacl, acldefault('r', c.relowner))) acl
+                             WHERE acl.grantee = r.oid)
+                  OR has_table_privilege(r.oid, c.oid, 'SELECT')
+                  OR has_table_privilege(r.oid, c.oid, 'INSERT')
+                  OR has_table_privilege(r.oid, c.oid, 'UPDATE')
+                  OR has_table_privilege(r.oid, c.oid, 'DELETE')
+                  OR has_table_privilege(r.oid, c.oid, 'TRUNCATE')
+                  OR has_table_privilege(r.oid, c.oid, 'REFERENCES')
+                  OR has_table_privilege(r.oid, c.oid, 'TRIGGER'))) AS api_grants
+    FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = current_schema() AND c.relname = 'demo_progress'
+  `;
+  assert.equal(protection.length, 1);
+  assert.ok(protection[0].relrowsecurity && !protection[0].public_grants && !protection[0].api_grants);
+  const studentId = randomUUID();
+  const server = createApiServer({ prismaClient: prisma, studentId });
+  await prisma.student.create({
+    data: { id: studentId, email: `progress-test-${studentId}@niner-skills-quest.local`, displayName: "Progress Test" },
+  });
+  try {
+    await new Promise((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", resolve);
+    });
+    const address = server.address();
+    assert.ok(address && typeof address === "object");
+    let url = `http://127.0.0.1:${address.port}/api/demo-progress`;
+    const put = (category, body) => fetch(`${url}/${category}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    assert.deepEqual(await (await fetch(url)).json(), []);
+    assert.equal((await put("goal", { data: { selectedRoadmapId: "backend-developer" }, revision: 0 })).status, 200);
+    assert.equal((await put("goal", { data: {}, revision: 0 })).status, 409);
+    assert.equal((await put("goal", { data: { selectedRoadmapId: null }, revision: 1 })).status, 200);
+    assert.equal((await put("goal", { data: {}, revision: 1 })).status, 409);
+    assert.equal((await put("progress", { data: { version: 1, itinerary: [], quests: {} }, revision: 0 })).status, 200);
+    assert.equal((await put("progress", { data: [], revision: 1 })).status, 400);
+    await new Promise((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()));
+      server.closeAllConnections();
+    });
+    await new Promise((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", resolve);
+    });
+    const restartedAddress = server.address();
+    assert.ok(restartedAddress && typeof restartedAddress === "object");
+    url = `http://127.0.0.1:${restartedAddress.port}/api/demo-progress`;
+    const rows = await (await fetch(url)).json();
+    assert.deepEqual(rows.find((row) => row.category === "goal"), {
+      category: "goal", data: { selectedRoadmapId: null }, revision: 2,
+    });
+    assert.equal(rows.find((row) => row.category === "progress").revision, 1);
+  } finally {
+    if (server.listening) {
+      await new Promise((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()));
+        server.closeAllConnections();
+      });
+    }
     await prisma.student.delete({ where: { id: studentId } });
   }
 });

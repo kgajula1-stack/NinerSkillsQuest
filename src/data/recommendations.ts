@@ -1,156 +1,80 @@
 import type { SkillRecommendation } from "../types";
+import { courses } from "./catalog";
+import { roadmapSkills } from "./roadmapSkills";
+
+function courseSuggestion(id: string) {
+  const course = courses.find((item) => item.id === id);
+  if (!course?.sourceUrl) throw new Error(`Missing sourced course: ${id}`);
+  return { code: course.code, title: course.title, url: course.sourceUrl };
+}
 
 export const recommendationCatalog: SkillRecommendation[] = [
   {
     skillId: "java",
     skillName: "Java",
-    electives: [
-      {
-        code: "ITCS 2214",
-        title: "Data Structures",
-        url: "https://catalog.uncc.edu/courses/itcs/2214",
-      },
-      {
-        code: "ITCS 3211",
-        title: "Intro to Algorithms",
-        url: "https://catalog.uncc.edu/courses/itcs/3211",
-      },
-    ],
-    resources: [
-      {
-        title: "Java Tutorials",
-        url: "https://docs.oracle.com/javase/tutorial/",
-      },
-      {
-        title: "Java API Documentation",
-        url: "https://docs.oracle.com/en/java/javase/",
-      },
-      {
-        title: "Practice exercises",
-        url: "https://www.hackerrank.com/domains/java",
-      },
-    ],
+    electives: [courseSuggestion("itcs-2214")],
+    resources: [{ title: "Java learning resources", url: "https://dev.java/learn/" }],
   },
   {
     skillId: "api-development",
     skillName: "API Development",
-    electives: [
-      {
-        code: "ITIS 4166",
-        title: "Network-Based Apps",
-        url: "https://catalog.uncc.edu/courses/itis/4166",
-      },
-      {
-        code: "ITIS 4100",
-        title: "Applied Systems Integration",
-        url: "https://catalog.uncc.edu/courses/itis/4100",
-      },
-    ],
-    resources: [
-      {
-        title: "Spring Guides",
-        url: "https://spring.io/guides",
-      },
-      {
-        title: "REST API tutorial",
-        url: "https://restfulapi.net/",
-      },
-      {
-        title: "API design exercises",
-        url: "https://www.postman.com/",
-      },
-    ],
+    electives: [courseSuggestion("itis-4166")],
+    resources: [{ title: "API design roadmap", url: "https://roadmap.sh/api-design" }],
   },
   {
     skillId: "database-design",
     skillName: "Database Design",
-    electives: [
-      {
-        code: "ITIS 3300",
-        title: "Database Management",
-        url: "https://catalog.uncc.edu/courses/itis/3300",
-      },
-      {
-        code: "ITIS 4166",
-        title: "Network-Based Apps",
-        url: "https://catalog.uncc.edu/courses/itis/4166",
-      },
-    ],
-    resources: [
-      {
-        title: "SQL practice",
-        url: "https://www.sql-practice.com/",
-      },
-      {
-        title: "Schema design exercises",
-        url: "https://www.dbdesigner.net/",
-      },
-      {
-        title: "DB modeling tutorial",
-        url: "https://www.w3schools.com/sql/",
-      },
-    ],
+    electives: [courseSuggestion("itsc-3160")],
+    resources: [{ title: "SQL roadmap", url: "https://roadmap.sh/sql" }],
   },
   {
     skillId: "web-development",
     skillName: "Web Development",
-    electives: [
-      {
-        code: "ITIS 3130",
-        title: "Web Development",
-        url: "https://catalog.uncc.edu/courses/itis/3130",
-      },
-      {
-        code: "ITIS 4166",
-        title: "Network-Based Apps",
-        url: "https://catalog.uncc.edu/courses/itis/4166",
-      },
-    ],
-    resources: [
-      {
-        title: "MDN Web Docs",
-        url: "https://developer.mozilla.org/",
-      },
-      {
-        title: "Frontend practice labs",
-        url: "https://www.frontendmentor.io/",
-      },
-      {
-        title: "Accessibility checklist",
-        url: "https://webaim.org/standards/508/",
-      },
-    ],
+    electives: [],
+    resources: [{ title: "Frontend roadmap", url: "https://roadmap.sh/frontend" }],
   },
   {
     skillId: "agile",
     skillName: "Agile",
-    electives: [
-      {
-        code: "ITCS 3155",
-        title: "Software Engineering",
-        url: "https://catalog.uncc.edu/courses/itcs/3155",
-      },
-      {
-        code: "ITCS 4181",
-        title: "Software Engineering Studio",
-        url: "https://catalog.uncc.edu/courses/itcs/4181",
-      },
-    ],
-    resources: [
-      {
-        title: "Agile planning templates",
-        url: "https://www.atlassian.com/agile/project-management/kanban-boards",
-      },
-      {
-        title: "Sprint exercise guides",
-        url: "https://www.scrum.org/resources/scrum-guide",
-      },
-      {
-        title: "Retrospective examples",
-        url: "https://www.agilealliance.org/resources/",
-      },
-    ],
+    electives: [courseSuggestion("itcs-3155")],
+    resources: [{ title: "The Scrum Guide", url: "https://scrumguides.org/scrum-guide.html" }],
   },
+  {
+    skillId: "programming",
+    skillName: "Programming",
+    electives: [courseSuggestion("itsc-1212"), courseSuggestion("itsc-1213")],
+    resources: [{ title: "Computer science roadmap", url: "https://roadmap.sh/computer-science" }],
+  },
+  {
+    skillId: "data-structures",
+    skillName: "Data Structures",
+    electives: [courseSuggestion("itcs-2214")],
+    resources: [{ title: "Computer science roadmap", url: "https://roadmap.sh/computer-science" }],
+  },
+  {
+    skillId: "algorithms",
+    skillName: "Algorithms",
+    electives: [courseSuggestion("itsc-2175"), courseSuggestion("itcs-2214")],
+    resources: [{ title: "Computer science roadmap", url: "https://roadmap.sh/computer-science" }],
+  },
+  {
+    skillId: "operating-systems",
+    skillName: "Operating Systems",
+    electives: [courseSuggestion("itsc-3146")],
+    resources: [{ title: "Computer science roadmap", url: "https://roadmap.sh/computer-science" }],
+  },
+  {
+    skillId: "information-security",
+    skillName: "InfoSec",
+    electives: [courseSuggestion("itis-3200"), courseSuggestion("itis-4166")],
+    resources: [{ title: "Backend roadmap", url: "https://roadmap.sh/backend" }],
+  },
+  ...roadmapSkills.map(({ id, name, roadmap }) => ({
+    skillId: id,
+    skillName: name,
+    electives: courses.filter((course) => course.skillIds.includes(id)).map((course) => courseSuggestion(course.id)),
+    resources: [{ title: "Explore a related roadmap", url: roadmap }],
+  })),
 ];
 
 export const recommendationsBySkillId = new Map(

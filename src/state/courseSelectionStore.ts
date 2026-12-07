@@ -1,4 +1,3 @@
-import { courses, skills } from "../data/catalog";
 import type { Course, Skill, StudentSelections } from "../types";
 
 const STORAGE_KEY = "niner-skills-quest.completed-course-ids";
@@ -11,7 +10,6 @@ export interface CourseSelectionState extends StudentSelections {
   persistenceMessage: string | null;
   isLoading: boolean;
 }
-
 type Listener = (state: CourseSelectionState) => void;
 
 export class CourseSelectionStore {
@@ -26,8 +24,8 @@ export class CourseSelectionStore {
 
   constructor(
     storage?: StoragePort,
-    courseCatalog: Course[] = courses,
-    skillCatalog: Skill[] = skills,
+    courseCatalog: Course[] = [],
+    skillCatalog: Skill[] = [],
   ) {
     this.courseById = new Map(courseCatalog.map((course) => [course.id, course]));
     this.skillById = new Map(skillCatalog.map((skill) => [skill.id, skill]));
@@ -246,5 +244,3 @@ export class CourseSelectionStore {
     }
   }
 }
-
-export const courseSelectionStore = new CourseSelectionStore();

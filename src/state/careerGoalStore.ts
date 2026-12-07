@@ -1,4 +1,3 @@
-import { careerRoadmaps, employerProfiles } from "../data/careerGoals";
 import type {
   CareerRoadmap,
   EmployerProfile,
@@ -12,7 +11,6 @@ type StoragePort = Pick<Storage, "getItem" | "setItem">;
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
-
 export interface CareerGoalState {
   selectedRoadmapId: string | null;
   selectedEmployerId: string | null;
@@ -35,8 +33,8 @@ export class CareerGoalStore {
 
   constructor(
     storage?: StoragePort,
-    roadmaps: CareerRoadmap[] = careerRoadmaps,
-    employers: EmployerProfile[] = employerProfiles,
+    roadmaps: CareerRoadmap[] = [],
+    employers: EmployerProfile[] = [],
   ) {
     this.roadmapById = new Map(roadmaps.map((roadmap) => [roadmap.id, roadmap]));
     this.employerById = new Map(employers.map((employer) => [employer.id, employer]));
@@ -184,7 +182,7 @@ export class CareerGoalStore {
       this.persistenceMessage = null;
     } catch {
       this.persistenceMessage =
-        "Your career goal is updated for this session, but could not be saved in this browser.";
+        "Your career goal is updated for this session, but could not be saved.";
     }
   }
 
@@ -195,5 +193,3 @@ export class CareerGoalStore {
     }
   }
 }
-
-export const careerGoalStore = new CareerGoalStore();
