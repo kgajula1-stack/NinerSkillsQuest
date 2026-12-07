@@ -64,6 +64,18 @@ curated learning resource and a topic to investigate in the official UNC
 Charlotte catalog. Catalog topics are suggestions, not confirmed current
 elective offerings; check the current catalog and prerequisites.
 
+Account setup uses three navigation tabs: Career goal, Courses, and Skill
+review. **Save and continue** advances through those steps in order, then opens
+the separate Dashboard. The Dashboard has its own Figma-style navigation;
+Profile, Quest Log, Settings, and Upload Transcript remain visible but disabled.
+
+The **Dashboard** summarizes course-mapped target coverage, recorded strengths,
+and target skills not represented by completed-course mappings. Its clipboard
+action copies those lists. The displayed percentage is coverage of roadmap
+skills represented in course mappings, not verified mastery or an employer
+assessment. The prerequisite pathway remains visible but disabled because it is
+not implemented.
+
 The course-entry screen follows the supplied Figma course panel. The project or
 experience tab and in-progress status are shown only as disabled visual context;
 this feature handles completed courses only.

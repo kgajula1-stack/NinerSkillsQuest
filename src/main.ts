@@ -4,9 +4,13 @@ import { careerGoalStore } from "./state/careerGoalStore";
 import { courseSelectionStore } from "./state/courseSelectionStore";
 import { demoSessionStore } from "./state/demoSessionStore";
 import { getRecommendationsForSkill } from "./data/recommendations";
-import { compareTargetSkills } from "./data/skillGap";
+import { compareTargetSkills, getSkillMatchPercentage } from "./data/skillGap";
 import { recommendationStore } from "./state/recommendationStore";
 import "./style.css";
+
+const coursePrerequisiteArrow = new URL("./assets/course-prerequisite.svg", import.meta.url).href;
+const matchScoreRing = new URL("./assets/match-score-ring.svg", import.meta.url).href;
+const readinessProgressionArrow = new URL("./assets/readiness-progression.svg", import.meta.url).href;
 
 function getApplicationRoot(): HTMLDivElement {
   const element = document.querySelector<HTMLDivElement>("#root");
@@ -21,17 +25,16 @@ const announcer = document.querySelector<HTMLDivElement>("#announcer");
 let searchQuery = "";
 let draftCourseId = "";
 
-type AppPage = "career-goal" | "courses" | "skill-review";
-
-const nextPageByPage: Record<AppPage, AppPage | null> = {
-  "career-goal": "courses",
-  courses: "skill-review",
-  "skill-review": null,
-};
+type AppPage = "dashboard" | "career-goal" | "courses" | "skill-review";
 
 function getActivePage(): AppPage {
   const page = window.location.hash.slice(1);
-  return page === "career-goal" || page === "skill-review" ? page : "courses";
+  return page === "dashboard" ||
+    page === "career-goal" ||
+    page === "skill-review" ||
+    page === "courses"
+    ? page
+    : "courses";
 }
 
 function announce(message: string): void {
@@ -127,24 +130,29 @@ function render(focusTarget?: string): void {
   }
 
   const activePage = getActivePage();
-  const nextPage = nextPageByPage[activePage];
-  const startingPointLabel = careerGoalStore.getState().selectedRoadmap?.name ?? "career";
+  const state = courseSelectionStore.getState();
+  const careerGoal = careerGoalStore.getState();
   const pageHeading = {
+    dashboard: {
+      title: "Readiness Dashboard",
+      description:
+        careerGoal.selectedRoadmap && careerGoal.selectedEmployer
+          ? `${escapeHtml(careerGoal.selectedEmployer.name)} · ${escapeHtml(careerGoal.selectedRoadmap.name)}`
+          : "Review course-mapped skills against your career goal.",
+    },
     "career-goal": {
       title: "Choose your career goal",
       description: "Choose a direction to compare your course skills against.",
     },
     courses: {
       title: "Add what you already know",
-      description: `Build your ${startingPointLabel} starting point.`,
+      description: "Add completed courses and review their suggested skills.",
     },
     "skill-review": {
       title: "Review your skills",
       description: "Compare course-mapped skills with your career goal.",
     },
   }[activePage];
-  const state = courseSelectionStore.getState();
-  const careerGoal = careerGoalStore.getState();
   const selectedIds = new Set(state.completedCourseIds);
   const availableCourses = courses.filter((course) => !selectedIds.has(course.id));
   const normalizedQuery = searchQuery.trim().toLowerCase();
@@ -174,10 +182,24 @@ function render(focusTarget?: string): void {
     careerGoal.selectedRoadmap?.skillIds
       .map((skillId) => skillsById.get(skillId))
       .filter((skill): skill is NonNullable<typeof skill> => Boolean(skill)) ?? [];
+  const mostRecentCompletedCourse =
+    state.completedCourses[state.completedCourses.length - 1] ?? null;
+  const mostRecentCourseSkills =
+    mostRecentCompletedCourse?.skillIds
+      .map((skillId) => skillsById.get(skillId))
+      .filter((skill): skill is NonNullable<typeof skill> => Boolean(skill)) ?? [];
   const skillComparison = compareTargetSkills(
     state.skills.map((skill) => skill.id),
     careerGoal.targetProfile?.skillIds ?? null,
   );
+  const matchPercentage = getSkillMatchPercentage(skillComparison);
+  const matchedSkills = skillComparison.matchedSkillIds
+    .map((skillId) => skillsById.get(skillId))
+    .filter((skill): skill is NonNullable<typeof skill> => Boolean(skill));
+  const unrecordedTargetSkills = skillComparison.unmatchedTargetSkillIds
+    .map((skillId) => skillsById.get(skillId))
+    .filter((skill): skill is NonNullable<typeof skill> => Boolean(skill));
+  const topTargetSkill = unrecordedTargetSkills[0] ?? targetSkills[0] ?? null;
   recommendationStore.setMissingSkillIds(skillComparison.unmatchedTargetSkillIds);
   const recommendationState = recommendationStore.getState();
   const selectedMissingSkillId = recommendationState.selectedSkillId;
@@ -216,7 +238,7 @@ function render(focusTarget?: string): void {
     <main class="app-shell" aria-labelledby="page-title">
       <header class="panel-heading">
         <div>
-          <h1 id="page-title" data-focus-target="page-title" tabindex="-1">${pageHeading.title}</h1>
+          <h1 id="page-title">${pageHeading.title}</h1>
           <p>${pageHeading.description}</p>
         </div>
         <div class="session-controls">
@@ -225,29 +247,155 @@ function render(focusTarget?: string): void {
         </div>
       </header>
 
-      <nav class="page-navigation" aria-label="Main navigation">
-        <a
-          href="#career-goal"
-          data-focus-target="page-career-goal"
-          ${activePage === "career-goal" ? 'aria-current="page"' : ""}
-        >
-          Career goal
-        </a>
-        <a
-          href="#courses"
-          data-focus-target="page-courses"
-          ${activePage === "courses" ? 'aria-current="page"' : ""}
-        >
-          Courses
-        </a>
-        <a
-          href="#skill-review"
-          data-focus-target="page-skill-review"
-          ${activePage === "skill-review" ? 'aria-current="page"' : ""}
-        >
-          Skill review
-        </a>
+      <nav
+        class="page-navigation ${activePage === "dashboard" ? "dashboard-navigation" : "workflow-navigation"}"
+        aria-label="${activePage === "dashboard" ? "Dashboard navigation" : "Account setup"}"
+      >
+        ${
+          activePage === "dashboard"
+            ? `
+              <button class="unavailable-nav-item" type="button" disabled title="Not implemented in this demo">
+                Profile
+              </button>
+              <a href="#dashboard" aria-current="page">Dashboard</a>
+              <button class="unavailable-nav-item" type="button" disabled title="Not implemented in this demo">
+                Quest Log
+              </button>
+              <button class="unavailable-nav-item" type="button" disabled title="Not implemented in this demo">
+                Settings
+              </button>
+              <button class="unavailable-nav-item" type="button" disabled title="Not implemented in this demo">
+                Upload Transcript
+              </button>
+            `
+            : `
+              <a
+                href="#career-goal"
+                data-focus-target="page-career-goal"
+                ${activePage === "career-goal" ? 'aria-current="page"' : ""}
+              >
+                Career goal
+              </a>
+              <a
+                href="#courses"
+                data-focus-target="page-courses"
+                ${activePage === "courses" ? 'aria-current="page"' : ""}
+              >
+                Courses
+              </a>
+              <a
+                href="#skill-review"
+                data-focus-target="page-skill-review"
+                ${activePage === "skill-review" ? 'aria-current="page"' : ""}
+              >
+                Skill review
+              </a>
+            `
+        }
       </nav>
+
+      <section
+        class="readiness-dashboard feature-page"
+        aria-label="Readiness dashboard"
+        ${activePage !== "dashboard" ? "hidden" : ""}
+      >
+        <section class="readiness-overview" aria-labelledby="readiness-overview-title">
+          <div
+            class="readiness-score-ring"
+            role="progressbar"
+            aria-label="Course-mapped career target coverage"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            ${matchPercentage === null ? 'aria-valuetext="Choose a career goal to calculate coverage."' : `aria-valuenow="${matchPercentage}"`}
+          >
+            <img src="${matchScoreRing}" alt="" />
+            <strong>${matchPercentage === null ? "—" : `${matchPercentage}%`}</strong>
+            <span>Course coverage</span>
+          </div>
+          <div class="readiness-overview-copy">
+            <h2 id="readiness-overview-title">
+              ${careerGoal.selectedRoadmap ? `${escapeHtml(careerGoal.selectedRoadmap.name)} readiness` : "Choose a career goal"}
+            </h2>
+            <p>
+              ${
+                careerGoal.targetProfile
+                  ? `Compared with the ${escapeHtml(careerGoal.selectedEmployer?.name ?? "selected employer")} target.`
+                  : "Select a roadmap and employer to compare course-mapped skills."
+              }
+            </p>
+            ${
+              careerGoal.targetProfile
+                ? ""
+                : `<a class="dashboard-inline-link" href="#career-goal">Choose career goal</a>`
+            }
+          </div>
+        </section>
+
+        <p class="readiness-disclaimer">
+          This score reflects skills mapped to your recorded courses, not verified mastery or an employer hiring assessment.
+        </p>
+
+        <div class="readiness-skill-columns">
+          <section class="readiness-skill-group" aria-labelledby="strengths-title">
+            <h2 id="strengths-title">Course-mapped strengths</h2>
+            ${
+              matchedSkills.length > 0
+                ? `<ul class="readiness-skill-list acquired-skills">
+                    ${matchedSkills.map((skill) => `<li>${escapeHtml(skill.name)}</li>`).join("")}
+                  </ul>`
+                : `<p class="readiness-empty">${careerGoal.targetProfile ? "No target skills are mapped to your recorded courses yet." : "Choose a career goal to see matching skills."}</p>`
+            }
+          </section>
+          <section class="readiness-skill-group" aria-labelledby="unrecorded-title">
+            <h2 id="unrecorded-title">Target skills not recorded</h2>
+            ${
+              unrecordedTargetSkills.length > 0
+                ? `<ul class="readiness-skill-list unrecorded-skills">
+                    ${unrecordedTargetSkills.map((skill) => `<li><a href="#skill-review" data-missing-skill="${escapeHtml(skill.id)}">${escapeHtml(skill.name)}</a></li>`).join("")}
+                  </ul>`
+                : `<p class="readiness-empty">${careerGoal.targetProfile ? "All target skills are represented in course mappings." : "Target skills will appear after you choose a career goal."}</p>`
+            }
+          </section>
+        </div>
+
+        <section class="course-pathway" aria-labelledby="course-pathway-title">
+          <h2 id="course-pathway-title">Course pathway</h2>
+          <div class="pathway-flow" aria-label="Top career target and unavailable course prerequisite sequence">
+            <div class="pathway-node pathway-recorded">
+              <span>Most recent course</span>
+              <strong>${mostRecentCompletedCourse ? escapeHtml(mostRecentCompletedCourse.code) : "None yet"}</strong>
+              <small>${mostRecentCourseSkills.length > 0 ? `Course-mapped skills: ${mostRecentCourseSkills.map((skill) => escapeHtml(skill.name)).join(", ")}` : "No course-mapped skills"}</small>
+            </div>
+            <img class="pathway-arrow" src="${coursePrerequisiteArrow}" alt="" />
+            ${
+              topTargetSkill
+                ? `<a class="pathway-node pathway-target" href="#skill-review" data-missing-skill="${escapeHtml(topTargetSkill.id)}">
+                    <span>Top target skill</span>
+                    <strong>${escapeHtml(topTargetSkill.name)}</strong>
+                  </a>`
+                : `<div class="pathway-node pathway-unavailable" aria-disabled="true">
+                    Choose a career goal
+                  </div>`
+            }
+            <img class="pathway-arrow" src="${readinessProgressionArrow}" alt="" />
+            <button class="pathway-node pathway-unavailable" type="button" disabled>
+              Readiness validation unavailable
+            </button>
+          </div>
+          <p>
+            The first unrecorded roadmap target is shown first. This demo has no course prerequisite sequence or readiness rules.
+          </p>
+        </section>
+
+        <button class="button button-primary copy-skills-button" type="button">
+          Copy skills to clipboard
+        </button>
+
+        <div class="dashboard-actions" aria-label="Career actions">
+          <a class="button button-primary" href="#skill-review">Review my skills</a>
+          <a class="button button-primary" href="#career-goal">Change career / employer</a>
+        </div>
+      </section>
 
       <section
         class="career-goal feature-page"
@@ -310,10 +458,13 @@ function render(focusTarget?: string): void {
         ${
           careerGoal.targetProfile && careerGoal.selectedRoadmap && careerGoal.selectedEmployer
             ? `<div class="goal-summary" aria-live="polite">
-              <p class="goal-summary-label">Current goal</p>
-              <h3>${escapeHtml(careerGoal.selectedRoadmap.name)} · ${escapeHtml(careerGoal.selectedEmployer.name)}</h3>
-              <h4>Roadmap skill targets</h4>
-              ${
+                <p class="goal-summary-label">Current goal</p>
+                <h3>${escapeHtml(careerGoal.selectedRoadmap.name)} · ${escapeHtml(careerGoal.selectedEmployer.name)}</h3>
+                <p class="goal-employer-details">
+                  ${escapeHtml(careerGoal.selectedEmployer.industry)} · ${escapeHtml(careerGoal.selectedEmployer.location)}
+                </p>
+                <h4>Roadmap skill targets</h4>
+                ${
                   targetSkills.length > 0
                     ? `<ul class="skill-tags goal-skill-tags" aria-label="Target skills for ${escapeHtml(careerGoal.selectedRoadmap.name)}">
                         ${targetSkills.map((skill) => `<li>${escapeHtml(skill.name)}</li>`).join("")}
@@ -323,6 +474,14 @@ function render(focusTarget?: string): void {
               </div>`
             : ""
         }
+        ${
+          careerGoal.targetProfile
+            ? `<p class="goal-status" aria-live="polite">${escapeHtml(getCareerGoalAnnouncementText(careerGoal))}</p>`
+            : ""
+        }
+        <p class="goal-demo-note">
+          Employer profiles and target skill mappings are illustrative local-demo data.
+        </p>
       </section>
 
       <section
@@ -595,14 +754,17 @@ function render(focusTarget?: string): void {
       }
       </section>
 
-      <button class="button button-primary save-button" type="button">
-        ${nextPage ? "Save and continue →" : "Save progress"}
-      </button>
-
-      <p class="disclaimer">
-        Coursework suggests exposure, not verified mastery. Course availability and
-        requirements must be checked in the official catalog.
-      </p>
+      ${
+        activePage === "dashboard"
+          ? ""
+          : `<button class="button button-primary save-button" type="button">
+              Save and continue →
+            </button>
+            <p class="disclaimer">
+              Coursework suggests exposure, not verified mastery. Course availability and
+              requirements must be checked in the official catalog.
+            </p>`
+      }
       ${[session.message, state.persistenceMessage, careerGoal.persistenceMessage]
         .filter((message): message is string => message !== null)
         .map((message) => `<p class="storage-message" role="status">${escapeHtml(message)}</p>`)
@@ -662,6 +824,44 @@ function render(focusTarget?: string): void {
     }
   });
 
+  root.querySelectorAll<HTMLAnchorElement>("[data-missing-skill]").forEach((link) => {
+    link.addEventListener("click", () => {
+      const skillId = link.dataset.missingSkill;
+      if (skillId) {
+        recommendationStore.setSelectedSkillId(skillId);
+      }
+    });
+  });
+
+  root.querySelector<HTMLButtonElement>(".copy-skills-button")?.addEventListener("click", async () => {
+    const goalLabel =
+      careerGoal.selectedRoadmap && careerGoal.selectedEmployer
+        ? `${careerGoal.selectedRoadmap.name} at ${careerGoal.selectedEmployer.name}`
+        : "No career goal selected";
+    const matchedNames = matchedSkills.map((skill) => skill.name);
+    const unrecordedNames = unrecordedTargetSkills.map((skill) => skill.name);
+    const clipboardText = [
+      `Career goal: ${goalLabel}`,
+      `Recorded course-mapped skills: ${state.skills.length > 0 ? state.skills.map((skill) => skill.name).join(", ") : "None recorded"}`,
+      `Target skills represented by course mappings: ${matchedNames.length > 0 ? matchedNames.join(", ") : "None"}`,
+      `Target skills not recorded from courses: ${unrecordedNames.length > 0 ? unrecordedNames.join(", ") : "None"}`,
+    ].join("\n");
+
+    try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error("Clipboard access is not available in this browser.");
+      }
+      await navigator.clipboard.writeText(clipboardText);
+      announce("Career goal and course-mapped skills copied to the clipboard.");
+    } catch (error) {
+      announce(
+        error instanceof Error
+          ? `Could not copy skills: ${error.message}`
+          : "Could not copy skills to the clipboard.",
+      );
+    }
+  });
+
   root.querySelector<HTMLSelectElement>("#career-roadmap")?.addEventListener("change", (event) => {
     const select = event.currentTarget;
     if (select instanceof HTMLSelectElement) {
@@ -702,10 +902,25 @@ function render(focusTarget?: string): void {
   });
 
   root.querySelector<HTMLButtonElement>(".save-button")?.addEventListener("click", () => {
-    announce(getSaveAnnouncementText(state, careerGoal));
-    if (nextPage) {
-      window.location.hash = nextPage;
+    if (activePage === "career-goal") {
+      announce("Continuing to courses.");
+      window.location.hash = "#courses";
+      return;
     }
+
+    if (activePage === "courses") {
+      announce("Continuing to skill review.");
+      window.location.hash = "#skill-review";
+      return;
+    }
+
+    if (activePage === "skill-review") {
+      announce("Continuing to the readiness dashboard.");
+      window.location.hash = "#dashboard";
+      return;
+    }
+
+    announce(getSaveAnnouncementText(state, careerGoal));
   });
 
   root.querySelector<HTMLButtonElement>(".sign-out-button")?.addEventListener("click", () => {
@@ -716,5 +931,5 @@ function render(focusTarget?: string): void {
 courseSelectionStore.subscribe(() => render("course-search"));
 careerGoalStore.subscribe(() => render());
 demoSessionStore.subscribe(() => render());
-window.addEventListener("hashchange", () => render("page-title"));
+window.addEventListener("hashchange", () => render());
 render();

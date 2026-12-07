@@ -6,6 +6,17 @@ export interface SkillGapComparison {
   unmatchedTargetSkillIds: string[];
 }
 
+export function getSkillMatchPercentage(comparison: SkillGapComparison): number | null {
+  const targetSkillCount =
+    comparison.matchedSkillIds.length + comparison.unmatchedTargetSkillIds.length;
+
+  if (targetSkillCount === 0) {
+    return null;
+  }
+
+  return Math.round((comparison.matchedSkillIds.length / targetSkillCount) * 100);
+}
+
 export function compareTargetSkills(
   recordedSkillIds: readonly string[],
   targetSkillIds: readonly string[] | null,

@@ -1,5 +1,3 @@
-import { recommendationsBySkillId } from "../data/recommendations";
-
 export interface RecommendationState {
   availableSkillIds: string[];
   selectedSkillId: string | null;
@@ -14,7 +12,7 @@ export class RecommendationStore {
   }
 
   setMissingSkillIds(skillIds: readonly string[]): void {
-    const uniqueSkillIds = [...new Set(skillIds.filter((skillId) => recommendationsBySkillId.has(skillId)))];
+    const uniqueSkillIds = [...new Set(skillIds)];
     this.availableSkillIds = uniqueSkillIds;
 
     if (!this.availableSkillIds.includes(this.selectedSkillId ?? "")) {
@@ -28,7 +26,7 @@ export class RecommendationStore {
       return;
     }
 
-    if (!this.availableSkillIds.includes(skillId) || !recommendationsBySkillId.has(skillId)) {
+    if (!this.availableSkillIds.includes(skillId)) {
       return;
     }
 

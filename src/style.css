@@ -115,12 +115,19 @@ select {
 }
 
 .page-navigation {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   gap: 4px;
   padding: 4px;
   border-radius: 6px;
   background: var(--color-surface-soft);
+}
+
+.workflow-navigation {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.dashboard-navigation {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 .page-navigation a {
@@ -138,6 +145,24 @@ select {
   text-decoration: none;
 }
 
+.page-navigation .unavailable-nav-item {
+  display: flex;
+  min-width: 0;
+  min-height: 32px;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #a3a39c;
+  font-size: 12px;
+  text-align: center;
+  line-height: 1.2;
+  cursor: not-allowed;
+}
+
 .page-navigation a[aria-current="page"] {
   background: #fff;
   color: var(--color-green);
@@ -151,6 +176,258 @@ select {
 
 .feature-page[hidden] {
   display: none;
+}
+
+.readiness-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.readiness-overview {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 17px;
+  border-radius: 6px;
+  background: #faf9f6;
+}
+
+.readiness-score-ring {
+  position: relative;
+  display: flex;
+  width: 117px;
+  height: 117px;
+  flex: 0 0 117px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.readiness-score-ring img {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.readiness-score-ring strong {
+  position: relative;
+  z-index: 1;
+  color: #02542d;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.readiness-score-ring span {
+  position: relative;
+  z-index: 1;
+  color: var(--color-muted);
+  font-size: 8px;
+  text-align: center;
+}
+
+.readiness-overview-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.readiness-overview-copy h2,
+.readiness-overview-copy p {
+  margin: 0;
+}
+
+.readiness-overview-copy h2 {
+  color: var(--color-text);
+  font-size: 16px;
+  line-height: 1.3;
+}
+
+.readiness-overview-copy p,
+.readiness-inline-link,
+.readiness-disclaimer,
+.course-pathway > p,
+.readiness-empty {
+  color: var(--color-muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.dashboard-inline-link {
+  width: fit-content;
+  color: var(--color-green);
+  font-size: 11px;
+  font-weight: 700;
+  text-underline-offset: 2px;
+}
+
+.readiness-disclaimer {
+  margin: -5px 0 0;
+}
+
+.readiness-skill-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.readiness-skill-group {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.readiness-skill-group h2,
+.course-pathway h2 {
+  margin: 0;
+  color: var(--color-green);
+  font-size: 10px;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.readiness-skill-group:nth-child(2) h2 {
+  color: #b94141;
+}
+
+.readiness-skill-list {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.readiness-skill-list li {
+  display: flex;
+  min-height: 24px;
+  align-items: center;
+  padding: 5px 9px;
+  border-radius: 4px;
+  font-size: 10px;
+  line-height: 1.3;
+}
+
+.acquired-skills li {
+  background: var(--color-green-soft);
+  color: var(--color-green);
+}
+
+.unrecorded-skills li {
+  background: #fbe3e5;
+  color: #a83e3e;
+}
+
+.unrecorded-skills a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.unrecorded-skills a:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.readiness-empty {
+  margin: 0;
+}
+
+.course-pathway {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.course-pathway h2 {
+  color: var(--color-text);
+  text-transform: none;
+}
+
+.course-pathway > p {
+  margin: 0;
+}
+
+.pathway-flow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pathway-node {
+  display: flex;
+  min-width: 0;
+  min-height: 32px;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 20px;
+  font-size: 9px;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.pathway-recorded {
+  background: #edf3fe;
+  color: #327bb1;
+}
+
+.pathway-recorded strong {
+  font-size: 10px;
+}
+
+.pathway-recorded small {
+  font-size: 8px;
+  line-height: 1.2;
+}
+
+.pathway-target {
+  background: #edf3fe;
+  color: #327bb1;
+  text-decoration: none;
+}
+
+.pathway-target strong {
+  font-size: 10px;
+}
+
+.pathway-unavailable {
+  background: #f3f3f0;
+  color: #85857e;
+  cursor: not-allowed;
+}
+
+.pathway-arrow {
+  width: 25px;
+  height: 7px;
+  flex: 0 0 25px;
+}
+
+.copy-skills-button {
+  min-height: 36px;
+  text-transform: uppercase;
+}
+
+.dashboard-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.dashboard-actions .button {
+  min-height: 36px;
+  color: #fff;
+  text-align: center;
+  text-decoration: none;
 }
 
 .entry-tabs {
@@ -780,5 +1057,34 @@ select {
 
   .goal-fields {
     grid-template-columns: 1fr;
+  }
+
+  .readiness-overview {
+    align-items: flex-start;
+    padding: 12px;
+  }
+
+  .readiness-score-ring {
+    width: 96px;
+    height: 96px;
+    flex-basis: 96px;
+  }
+
+  .readiness-overview-copy h2 {
+    font-size: 14px;
+  }
+
+  .readiness-skill-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .pathway-flow {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .pathway-arrow {
+    align-self: center;
+    transform: rotate(90deg);
   }
 }

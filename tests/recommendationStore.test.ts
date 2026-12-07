@@ -9,11 +9,11 @@ describe("recommendation store", () => {
     expect(store.getState().selectedSkillId).toBe("java");
   });
 
-  it("ignores unsupported skill selections", () => {
-    const store = new RecommendationStore(["java"]);
+  it("allows selecting a missing skill without curated recommendations", () => {
+    const store = new RecommendationStore(["java", "information-security"]);
 
-    store.setSelectedSkillId("web-development");
-    expect(store.getState().selectedSkillId).toBe("java");
+    store.setSelectedSkillId("information-security");
+    expect(store.getState().selectedSkillId).toBe("information-security");
   });
 
   it("clears the current selection when no missing skill remains", () => {

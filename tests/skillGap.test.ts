@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareTargetSkills } from "../src/data/skillGap";
+import { compareTargetSkills, getSkillMatchPercentage } from "../src/data/skillGap";
 
 describe("target skill comparison", () => {
   it("separates recorded matches from target skills not recorded", () => {
@@ -39,5 +39,20 @@ describe("target skill comparison", () => {
       matchedSkillIds: [],
       unmatchedTargetSkillIds: [],
     });
+  });
+
+  it("calculates a course-mapped target coverage score without inventing a score for empty goals", () => {
+    expect(
+      getSkillMatchPercentage(
+        compareTargetSkills(["java"], ["java", "api", "database"]),
+      ),
+    ).toBe(33);
+    expect(
+      getSkillMatchPercentage(
+        compareTargetSkills(["java", "api"], ["java", "api"]),
+      ),
+    ).toBe(100);
+    expect(getSkillMatchPercentage(compareTargetSkills([], null))).toBeNull();
+    expect(getSkillMatchPercentage(compareTargetSkills([], []))).toBeNull();
   });
 });
