@@ -7,7 +7,6 @@ export interface DemoSessionState {
   signedIn: boolean;
   message: string | null;
 }
-
 type Listener = (state: DemoSessionState) => void;
 
 export class DemoSessionStore {
@@ -81,5 +80,3 @@ export class DemoSessionStore {
     }
   }
 }
-
-export const demoSessionStore = new DemoSessionStore();

@@ -1,6 +1,8 @@
 import { recommendationCatalog } from "./recommendations";
 import { courses } from "./catalog";
 import { courseCatalogUrl, learningOptionsBySkillId } from "./learningOptions";
+import { projectQuests } from "./quests";
+import { legacyRecommendations } from "./legacyRecommendations";
 
 export interface ItineraryRecommendation {
   id: string;
@@ -48,7 +50,7 @@ const projectIdeas: Record<string, string> = {
   "web-development": "Create an accessible student portfolio page",
 };
 
-const courseRecommendations: ItineraryRecommendation[] = courses.map((course) => ({
+const courseRecommendations: ItineraryRecommendation[] = courses.filter((course) => course.skillIds.length > 0).map((course) => ({
   id: `course:${course.id}`,
   title: `${course.code} — ${course.title}`,
   type: "elective",
@@ -69,19 +71,47 @@ const legacyResources: ItineraryRecommendation[] = Object.entries(learningOption
     url: resource.url,
   })));
 
+const questRecommendations: ItineraryRecommendation[] = projectQuests.flatMap((quest) => [
+  { id: `quest:${quest.id}`, title: quest.title, type: "project" as const, skillId: quest.skillId, url: "" },
+  ...quest.resources.map((resource, index) => ({
+    id: `quest-resource:${quest.id}:${index}`, title: resource.title,
+    type: "practice-resource" as const, skillId: quest.skillId, url: resource.url,
+  })),
+]);
+
+export const legacyCatalogActivities: ItineraryRecommendation[] = legacyRecommendations.flatMap(
+  (recommendation) => [
+    ...recommendation.electives.map((course) => ({
+      id: `elective:${recommendation.skillId}:${course.code}`,
+      title: `${course.code}: ${course.title}`, type: "elective" as const,
+      skillId: recommendation.skillId, url: course.url,
+    })),
+    ...recommendation.resources.map((resource) => ({
+      id: `resource:${recommendation.skillId}:${resource.title}`,
+      title: resource.title, type: "practice-resource" as const,
+      skillId: recommendation.skillId, url: resource.url,
+    })),
+  ],
+);
+
 export const itineraryRecommendations: ItineraryRecommendation[] = [
-  ...existingRecommendations, ...courseRecommendations, ...legacyProjects, ...legacyResources,
+  ...existingRecommendations, ...courseRecommendations, ...legacyProjects, ...legacyResources, ...questRecommendations,
 ];
 
-export function recommendationsForSkill(skillId: string, completedCourseIds: readonly string[]): ItineraryRecommendation[] {
+export function recommendationsForSkill(
+  skillId: string,
+  completedCourseIds: readonly string[],
+  catalog: readonly ItineraryRecommendation[] = itineraryRecommendations,
+  courseCatalog = courses,
+): ItineraryRecommendation[] {
   const completed = new Set(completedCourseIds);
-  return itineraryRecommendations.filter((activity) => {
+  return catalog.filter((activity) => {
     if (activity.id.startsWith("course:")) {
-      const course = courses.find((item) => activity.id === `course:${item.id}`);
+      const course = courseCatalog.find((item) => activity.id === `course:${item.id}`);
       return !!course && !completed.has(course.id) && course.skillIds.includes(skillId);
     }
     if (activity.type === "elective") {
-      const completedCourse = courses.find((course) => activity.id === `elective:${activity.skillId}:${course.code}`);
+      const completedCourse = courseCatalog.find((course) => activity.id === `elective:${activity.skillId}:${course.code}`);
       if (completedCourse && completed.has(completedCourse.id)) return false;
     }
     return activity.skillId === skillId;

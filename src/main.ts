@@ -1,20 +1,27 @@
-import { courses, skills, skillsById } from "./data/catalog";
-import { careerRoadmaps, employerProfiles } from "./data/careerGoals";
-import { careerGoalStore } from "./state/careerGoalStore";
-import { courseSelectionStore } from "./state/courseSelectionStore";
-import { demoSessionStore } from "./state/demoSessionStore";
-import { combineSkillIds, compareTargetSkills } from "./data/skillGap";
-import { recommendationStore } from "./state/recommendationStore";
-import { experienceStore, validateExperience } from "./state/experienceStore";
-import { readLegacyExperiences, type LegacyExperience } from "./state/legacyExperiences";
-import {
-  experienceTypes,
-  type ExperienceInput,
-  type ExperienceValidationErrors,
+import type {
+  CareerRoadmap,
+  Course,
+  EmployerProfile,
+  Skill,
+  SkillRecommendation,
 } from "./types";
+import { CareerGoalStore } from "./state/careerGoalStore";
+import { CourseSelectionStore } from "./state/courseSelectionStore";
+import { DemoSessionStore } from "./state/demoSessionStore";
+import { combineSkillIds, compareTargetSkills } from "./data/skillGap";
+import { RecommendationStore } from "./state/recommendationStore";
+import { calculateReadinessScore } from "./data/readinessScore";
+import { getRecordedSkillIds, getResumeSkillNames } from "./data/recordedSkills";
+import { DemoProgressStore, type ItineraryActivity } from "./state/demoProgressStore";
+import { DatabaseDemoStorage } from "./state/databaseDemoStorage";
+import { projectQuests, questsById, questsBySkillId } from "./data/quests";
+import { ExperienceStore, validateExperience } from "./state/experienceStore";
+import { readLegacyExperiences, type LegacyExperience } from "./state/legacyExperiences";
+import { experienceTypes, type ExperienceInput, type ExperienceValidationErrors } from "./types";
 import { calculateReadiness } from "./data/readiness";
 import { itineraryStore } from "./state/itineraryStore";
 import { readLegacyItinerary } from "./state/legacyItinerary";
+import { matchSnapshotActivity } from "./state/snapshotItinerary";
 import { itineraryRecommendations, recommendationsForSkill, activityTypeLabels } from "./data/itineraryRecommendations";
 import type { ItineraryRecommendation } from "./data/itineraryRecommendations";
 import { parseTranscriptPdf, type TranscriptCourseCandidate } from "./data/transcript";
@@ -22,6 +29,29 @@ import "./style.css";
 
 const coursePathArrow = new URL("./assets/course-prerequisite.svg", import.meta.url).href;
 const readinessPathArrow = new URL("./assets/readiness-progression.svg", import.meta.url).href;
+
+interface ApplicationCatalog {
+  skills: Skill[];
+  courses: Course[];
+  careerRoadmaps: CareerRoadmap[];
+  employerProfiles: EmployerProfile[];
+  recommendations: SkillRecommendation[];
+  activities: ItineraryRecommendation[];
+}
+
+let courses: Course[] = [];
+let careerRoadmaps: CareerRoadmap[] = [];
+let employerProfiles: EmployerProfile[] = [];
+let skills: Skill[] = [];
+let catalogActivities: ItineraryRecommendation[] = [];
+let skillsById = new Map<string, Skill>();
+let courseSelectionStore: CourseSelectionStore;
+let careerGoalStore: CareerGoalStore;
+let recommendationStore: RecommendationStore;
+let demoProgressStore: DemoProgressStore;
+let experienceStore: ExperienceStore;
+let databaseProgressMessage: string | null = null;
+const demoSessionStore = new DemoSessionStore();
 
 function getApplicationRoot(): HTMLDivElement {
   const element = document.querySelector<HTMLDivElement>("#root");
@@ -54,6 +84,52 @@ let transcriptMessage = "";
 let transcriptController: AbortController | null = null;
 let transcriptImporting = false;
 let copySkillsMessage = "";
+let legacyGoal: { selectedRoadmapId: string | null; selectedEmployerId: string | null } | null = null;
+let legacyGoalMessage = "";
+let snapshotReviewOpen = false;
+let snapshotImporting = false;
+let snapshotMessage = "";
+const selectedSnapshotActivityIds = new Set<string>();
+
+type AppPage =
+  | "dashboard"
+  | "career-goal"
+  | "courses"
+  | "skill-review"
+  | "itinerary"
+  | "quests"
+  | "quest-detail"
+  | "profile"
+  | "not-found";
+
+function getCurrentRoute(): { page: AppPage; questId: string | null } {
+  const path = window.location.hash.slice(1);
+  const questMatch = path.match(/^quest\/([a-z0-9-]+)$/);
+  if (questMatch) {
+    return { page: "quest-detail", questId: questMatch[1] };
+  }
+  const validPages: AppPage[] = [
+    "dashboard",
+    "career-goal",
+    "courses",
+    "skill-review",
+    "itinerary",
+    "quests",
+    "profile",
+  ];
+  const page = validPages.find((candidate) => candidate === path);
+  return page
+    ? { page, questId: null }
+    : { page: path ? "not-found" : "dashboard", questId: null };
+}
+
+function getQuestProgress(questId: string) {
+  return demoProgressStore.getState().quests[questId] ?? {
+    completedTaskIds: [],
+    evidenceUrl: null,
+    awardedAt: null,
+  };
+}
 
 let experienceDraft: ExperienceInput = {
   title: "",
@@ -64,12 +140,6 @@ let experienceDraft: ExperienceInput = {
 };
 
 let experienceErrors: ExperienceValidationErrors = {};
-type AppPage = "career-goal" | "courses" | "skill-review" | "dashboard";
-
-function getActivePage(): AppPage {
-  const page = window.location.hash.slice(1);
-  return page === "dashboard" || page === "career-goal" || page === "skill-review" ? page : "courses";
-}
 
 function announce(message: string): void {
   if (announcer) {
@@ -122,7 +192,7 @@ function getSaveAnnouncementText(
 
   const goalMessage =
     careerGoal.persistenceMessage ??
-    `Career goal saved: ${careerGoal.selectedRoadmap?.name ?? "Selected roadmap"} with ${careerGoal.selectedEmployer?.name ?? "Selected employer"}.`;
+    `Career goal selected: ${careerGoal.selectedRoadmap?.name ?? "Selected roadmap"} with ${careerGoal.selectedEmployer?.name ?? "Selected employer"}.`;
 
   return `${courseMessage} ${goalMessage}`;
 }
@@ -138,6 +208,14 @@ function escapeHtml(value: string): string {
     };
     return entities[character];
   });
+}
+
+function formatDate(value: string | null): string {
+  return value ? new Date(value).toLocaleDateString() : "Date unavailable";
+}
+
+function formatActivityCount(count: number): string {
+  return `${count} ${count === 1 ? "activity" : "activities"}`;
 }
 
 function clearTranscript(): void {
@@ -529,7 +607,7 @@ function render(focusTarget?: string): void {
         </header>
         <section class="sign-in-card" aria-labelledby="sign-in-title">
           <h2 id="sign-in-title">Demo access</h2>
-          <p>This prototype does not authenticate identities or protect personal data. Use sample information only.</p>
+          <p>This prototype does not authenticate identities or protect personal data. Progress is shared by everyone using this local demo. Use sample information only.</p>
           <button class="button button-primary demo-sign-in" type="button">Start local demo</button>
           ${session.message ? `<p class="storage-message" role="alert">${escapeHtml(session.message)}</p>` : ""}
         </section>
@@ -541,10 +619,15 @@ function render(focusTarget?: string): void {
     return;
   }
 
-  const activePage = getActivePage();
+  const route = getCurrentRoute();
+  const activePage = route.page;
+  const selectedQuest = route.questId ? questsById.get(route.questId) ?? null : null;
   const itinerary = itineraryStore.getState();
   const pageHeading = {
-    dashboard: { title: "Your career itinerary", description: "Reopen the next steps you saved." },
+    dashboard: {
+      title: "Your dashboard",
+      description: "Review your recorded learning and choose a next step.",
+    },
     "career-goal": {
       title: "Choose your career goal",
       description: "Choose a direction to compare your recorded skills against.",
@@ -557,9 +640,30 @@ function render(focusTarget?: string): void {
       title: "Review your skills",
       description: "Compare recorded skills with your career goal.",
     },
+    itinerary: {
+      title: "Your career itinerary",
+      description: "Prioritize and track the learning activities you saved.",
+    },
+    quests: {
+      title: "Project quests",
+      description: "Choose a hands-on project to build portfolio evidence.",
+    },
+    "quest-detail": {
+      title: selectedQuest?.title ?? "Quest not found",
+      description: selectedQuest?.objective ?? "Choose an available quest or return to your dashboard.",
+    },
+    profile: {
+      title: "Your profile",
+      description: "Review self-reported quest rewards and recorded skills.",
+    },
+    "not-found": {
+      title: "Page unavailable",
+      description: "This destination is not available in the local demo.",
+    },
   }[activePage];
   const state = courseSelectionStore.getState();
   const careerGoal = careerGoalStore.getState();
+  const progressState = demoProgressStore.getState();
   const experienceState = experienceStore.getState();
   const skillsReady = !state.isLoading && !state.persistenceMessage
     && experienceState.loaded && !experienceState.isLoading;
@@ -592,17 +696,24 @@ function render(focusTarget?: string): void {
     careerGoal.selectedRoadmap?.skillIds
       .map((skillId) => skillsById.get(skillId))
       .filter((skill): skill is NonNullable<typeof skill> => Boolean(skill)) ?? [];
-  const recordedSkillIds = combineSkillIds(
-    state.skills.map((skill) => skill.id),
-    experienceState.skills.map((skill) => skill.id),
+  const recordedSkillIds = getRecordedSkillIds(
+    combineSkillIds(state.skills.map((skill) => skill.id), experienceState.skills.map((skill) => skill.id)),
+    demoProgressStore.getRewardedSkillIds(),
   );
-  const skillComparison = compareTargetSkills(recordedSkillIds, careerGoal.targetProfile?.skillIds ?? null);
+  const skillComparison = compareTargetSkills(
+    recordedSkillIds,
+    careerGoal.targetProfile?.skillIds ?? null,
+  );
+  const readinessScore = calculateReadinessScore(
+    recordedSkillIds,
+    careerGoal.targetProfile?.skillIds ?? null,
+  );
   const recentCourse = state.completedCourses.at(-1);
   const matchedSkills = skillComparison.matchedSkillIds.map((id) => skillsById.get(id)?.name ?? id);
   const unmatchedSkills = skillComparison.unmatchedTargetSkillIds.map((id) => ({
     id, name: skillsById.get(id)?.name ?? id,
   }));
-  const nextTarget = unmatchedSkills.find((skill) => recommendationsForSkill(skill.id, state.completedCourseIds).length > 0);
+  const nextTarget = unmatchedSkills.find((skill) => recommendationsForSkill(skill.id, state.completedCourseIds, catalogActivities, courses).length > 0);
   const readiness = calculateReadiness(
     recordedSkillIds,
     careerGoal.targetProfile?.skillIds ?? null,
@@ -611,9 +722,34 @@ function render(focusTarget?: string): void {
   const recommendationState = recommendationStore.getState();
   const selectedMissingSkillId = recommendationState.selectedSkillId;
   const selectedRecommendations = selectedMissingSkillId
-    ? recommendationsForSkill(selectedMissingSkillId, state.completedCourseIds) : [];
+    ? recommendationsForSkill(selectedMissingSkillId, state.completedCourseIds, catalogActivities, courses) : [];
   const getSkillNames = (skillIds: string[]) =>
     skillIds.map((skillId) => skillsById.get(skillId)?.name ?? skillId);
+  const resumeSkillNames = getResumeSkillNames(
+    recordedSkillIds,
+    skillComparison.unmatchedTargetSkillIds,
+    new Map([...skillsById].map(([skillId, skill]) => [skillId, skill.name])),
+  );
+  const selectedQuestProgress = selectedQuest ? getQuestProgress(selectedQuest.id) : null;
+  const selectedQuestSkillName = selectedQuest
+    ? skillsById.get(selectedQuest.skillId)?.name ?? selectedQuest.skillId
+    : "";
+  const questSkillMatchesGoal = Boolean(
+    selectedQuest && careerGoal.targetProfile?.skillIds.includes(selectedQuest.skillId),
+  );
+  const awardedQuests = projectQuests.filter(
+    (quest) => progressState.quests[quest.id]?.awardedAt,
+  );
+  const totalAwardedXp = awardedQuests.reduce((total, quest) => total + quest.xp, 0);
+  const renderItineraryAction = (activity: ItineraryActivity) => {
+    const match = matchSnapshotActivity(activity, catalogActivities);
+    if (!match) return `<p>Not available to save to the itinerary.</p>`;
+    const saved = itinerary.activities.some((item) => item.id === match.id);
+    return `<button class="text-button itinerary-add-button" type="button"
+      data-save-activity="${escapeHtml(match.id)}" ${saved || itinerary.busy || !itinerary.loaded ? "disabled" : ""}>
+      ${saved ? "Saved to itinerary" : "Add to itinerary"}
+    </button>`;
+  };
   const careerGoalPrompt =
     !careerGoal.selectedRoadmapId && !careerGoal.selectedEmployerId
       ? "Choose a career roadmap and a Charlotte employer to set your goal."
@@ -659,7 +795,13 @@ function render(focusTarget?: string): void {
       </header>
 
       <nav class="page-navigation" aria-label="Main navigation">
-        <a href="#dashboard" data-focus-target="page-dashboard" ${activePage === "dashboard" ? 'aria-current="page"' : ""}>Dashboard</a>
+        <a
+          href="#dashboard"
+          data-focus-target="page-dashboard"
+          ${activePage === "dashboard" ? 'aria-current="page"' : ""}
+        >
+          Dashboard
+        </a>
         <a
           href="#career-goal"
           data-focus-target="page-career-goal"
@@ -681,7 +823,59 @@ function render(focusTarget?: string): void {
         >
           Skill review
         </a>
+        <a
+          href="#itinerary"
+          data-focus-target="page-itinerary"
+          ${activePage === "itinerary" ? 'aria-current="page"' : ""}
+        >
+          Itinerary
+        </a>
+        <a
+          href="#quests"
+          data-focus-target="page-quests"
+          ${activePage === "quests" || activePage === "quest-detail" ? 'aria-current="page"' : ""}
+        >
+          Quests
+        </a>
+        <a
+          href="#profile"
+          data-focus-target="page-profile"
+          ${activePage === "profile" ? 'aria-current="page"' : ""}
+        >
+          Profile
+        </a>
       </nav>
+
+      <section
+        class="dashboard feature-page"
+        aria-label="Career readiness dashboard"
+        ${activePage !== "dashboard" ? "hidden" : ""}
+      >
+        <div class="dashboard-actions">
+          <a class="dashboard-card dashboard-action" href="#itinerary">
+            <h2>Career itinerary</h2>
+            <p>${itinerary.loaded ? `${formatActivityCount(itinerary.activities.length)} saved · ${itinerary.completedCount} complete` : "Itinerary not loaded"}</p>
+            <span>Open itinerary →</span>
+          </a>
+          <a class="dashboard-card dashboard-action" href="#quests">
+            <h2>Project quests</h2>
+            <p>${projectQuests.filter((quest) => progressState.quests[quest.id]?.awardedAt).length} of ${projectQuests.length} rewards earned</p>
+            <span>Explore quests →</span>
+          </a>
+        </div>
+        <a class="text-link" href="#profile">View profile and resume-ready skills</a>
+      </section>
+
+      <section
+        class="empty-state feature-page"
+        aria-labelledby="unavailable-title"
+        ${activePage !== "not-found" ? "hidden" : ""}
+      >
+        <h2 id="unavailable-title">This destination is unavailable</h2>
+        <p>Your saved demo progress has not been changed.</p>
+        <a class="text-link" href="#dashboard">Return to dashboard</a>
+        <a class="text-link" href="#quests">Browse available quests</a>
+      </section>
 
       <section
         class="career-goal feature-page"
@@ -746,6 +940,9 @@ function render(focusTarget?: string): void {
             ? `<div class="goal-summary" aria-live="polite">
                 <p class="goal-summary-label">Current goal</p>
                 <h3>${escapeHtml(careerGoal.selectedRoadmap.name)} · ${escapeHtml(careerGoal.selectedEmployer.name)}</h3>
+                ${careerGoal.selectedRoadmap.sourceUrl
+                  ? `<p><a href="${escapeHtml(careerGoal.selectedRoadmap.sourceUrl)}" target="_blank" rel="noopener noreferrer">Explore the source roadmap on roadmap.sh</a></p>`
+                  : ""}
                 <p class="goal-employer-details">
                   ${escapeHtml(careerGoal.selectedEmployer.industry)} · ${escapeHtml(careerGoal.selectedEmployer.location)}
                 </p>
@@ -768,6 +965,16 @@ function render(focusTarget?: string): void {
         <p class="goal-demo-note">
           Employer profiles and target skill mappings are illustrative local-demo data.
         </p>
+        <section class="transcript-panel" aria-labelledby="legacy-goal-title">
+          <h3 id="legacy-goal-title">Review a previous browser goal</h3>
+          <p>Importing replaces the shared database goal. Browser data is not deleted.</p>
+          <button type="button" class="text-button" data-review-legacy-goal>Review browser goal</button>
+          ${legacyGoalMessage ? `<p role="status">${escapeHtml(legacyGoalMessage)}</p>` : ""}
+          ${legacyGoal ? `<p>Browser goal: ${escapeHtml(careerRoadmaps.find((item) => item.id === legacyGoal?.selectedRoadmapId)?.name ?? "No roadmap")}
+            · ${escapeHtml(employerProfiles.find((item) => item.id === legacyGoal?.selectedEmployerId)?.name ?? "No employer")}</p>
+            <button type="button" class="button button-secondary" data-import-legacy-goal>Replace database goal with browser goal</button>
+            <button type="button" class="text-button" data-discard-legacy-goal>Discard review</button>` : ""}
+        </section>
       </section>
 
       <section
@@ -908,6 +1115,14 @@ function render(focusTarget?: string): void {
                             ? ` · ${courseSkills.map(escapeHtml).join(", ")}`
                             : ""}</p>
                         </div>
+                        ${renderItineraryAction({
+                          id: `course:${course.id}`,
+                          title: `${course.code} — ${course.title}`,
+                          kind: "course",
+                          skillId: course.skillIds[0] ?? null,
+                          url: null,
+                          completed: false,
+                        })}
                         <button
                           class="text-button remove-button"
                           type="button"
@@ -966,26 +1181,41 @@ function render(focusTarget?: string): void {
               ? `<p class="goal-prompt">This career goal has no target skills to compare yet.</p>`
               : `
                 <p class="skill-gap-note">
-                  Course mappings and self-reported experience show possible exposure only. A target skill not recorded here does not mean you lack it.
+                  Course mappings and self-reported experiences show possible exposure only. Completed quests are self-reported. A target skill not recorded here does not mean you lack it.
                 </p>
                 <div class="skill-gap-group">
                   <h3>Matches · ${skillComparison.matchedSkillIds.length}</h3>
                   ${
                     skillComparison.matchedSkillIds.length > 0
-                      ? `<ul class="skill-tags" aria-label="Target skills matched by recorded skills">
+                      ? `                      <ul class="skill-tags" aria-label="Target skills matched by recorded learning">
                           ${getSkillNames(skillComparison.matchedSkillIds).map((name) => `<li>${escapeHtml(name)}</li>`).join("")}
                         </ul>`
-                      : `<p class="mapped-empty">No target skills match the currently recorded skills.</p>`
+                      : `<p class="mapped-empty">No target skills match the currently recorded learning.</p>`
                   }
                 </div>
                 <div class="skill-gap-group">
-                  <h3>Not recorded · ${skillComparison.unmatchedTargetSkillIds.length}</h3>
+                  <h3>Not yet recorded · ${skillComparison.unmatchedTargetSkillIds.length}</h3>
                   ${
                     skillComparison.unmatchedTargetSkillIds.length > 0
-                      ? `<ul class="skill-tags goal-skill-tags" aria-label="Target skills not recorded">
-                          ${getSkillNames(skillComparison.unmatchedTargetSkillIds).map((name) => `<li>${escapeHtml(name)}</li>`).join("")}
+                      ? `<ul class="skill-tags goal-skill-tags" aria-label="Target skills not yet recorded">
+                          ${skillComparison.unmatchedTargetSkillIds.map((skillId) => {
+                            const quest = questsBySkillId.get(skillId);
+                            const skillName = skillsById.get(skillId)?.name ?? skillId;
+                            return `<li>
+                              ${quest
+                                ? `<button
+                                    class="skill-quest-link"
+                                    type="button"
+                                    data-open-quest="${escapeHtml(quest.id)}"
+                                    aria-label="Open ${escapeHtml(quest.title)} for ${escapeHtml(skillName)}"
+                                  >
+                                    ${escapeHtml(skillName)} · Open project quest
+                                  </button>`
+                                : `${escapeHtml(skillName)} · No curated quest is available; review the learning recommendations.`}
+                            </li>`;
+                          }).join("")}
                         </ul>`
-                      : `<p class="mapped-empty">Every target skill is represented in the current recorded skills.</p>`
+                      : `<p class="mapped-empty">Every target skill is represented in the current recorded learning.</p>`
                   }
                 </div>
               `
@@ -1033,6 +1263,266 @@ function render(focusTarget?: string): void {
       }
       </section>
 
+      <section
+        class="itinerary-workflow feature-page"
+        aria-labelledby="itinerary-title"
+        ${activePage !== "itinerary" ? "hidden" : ""}
+      >
+        <h2 id="itinerary-title">Saved learning activities</h2>
+        ${itinerary.loaded ? `<p>${itinerary.completedCount} of ${formatActivityCount(itinerary.activities.length)} complete.</p>` : ""}
+        <p>Completion is self-reported and does not award a verified quest badge.</p>
+        ${itinerary.activities.length ? `<ul class="itinerary-list">${itinerary.activities.map((activity) => renderActivity(activity, true)).join("")}</ul>`
+          : `<p>${itinerary.busy ? "Loading saved activities…" : itinerary.loaded ? "No saved activities yet." : "Load your itinerary to see saved activities."}</p>`}
+        <a href="#skill-review">Find recommendations</a>
+        ${renderLegacyItineraryReview()}
+        <section class="transcript-panel" aria-labelledby="snapshot-itinerary-title">
+          <h3 id="snapshot-itinerary-title">Review snapshot itinerary</h3>
+          <p>Review saved snapshot activities before importing them. Existing activities and the snapshot are not overwritten or deleted. Imported activities are appended in snapshot order.</p>
+          <button class="text-button" type="button" data-review-snapshot ${snapshotImporting ? "disabled" : ""}>Review snapshot activities</button>
+          ${snapshotMessage ? `<p role="status">${escapeHtml(snapshotMessage)}</p>` : ""}
+          ${snapshotReviewOpen ? `<ul class="selected-list">${progressState.itinerary.map((activity) => {
+            const match = matchSnapshotActivity(activity, catalogActivities);
+            const saved = match && itinerary.activities.some((item) => item.id === match.id);
+            return `<li><p>${match && !saved ? `<label><input type="checkbox" data-snapshot-activity="${escapeHtml(activity.id)}" ${selectedSnapshotActivityIds.has(activity.id) ? "checked" : ""} ${snapshotImporting ? "disabled" : ""} /> ` : ""}
+              ${escapeHtml(activity.title)} · ${activity.completed ? "Complete" : "Incomplete"}${match && !saved ? "</label>" : ""}</p>
+              <p>${saved ? "Already saved; existing completion and order will not be changed." : match ? `Imports as ${escapeHtml(match.title)}.` : "No unique catalog match; this activity remains in the snapshot."}</p></li>`;
+          }).join("")}</ul>
+          <button class="button button-secondary" type="button" data-import-snapshot ${snapshotImporting || !itinerary.loaded || itinerary.busy || !selectedSnapshotActivityIds.size ? "disabled" : ""}>Import selected snapshot activities</button>
+          <button class="text-button" type="button" data-discard-snapshot ${snapshotImporting ? "disabled" : ""}>Discard review</button>` : ""}
+        </section>
+        <p role="status" aria-live="polite">${escapeHtml(itinerary.message ?? "")}</p>
+        ${itinerary.failed || !itinerary.loaded ? `<button class="button button-secondary reload-itinerary" type="button" ${itinerary.busy || legacyItineraryImporting ? "disabled" : ""}>Reload itinerary</button>` : ""}
+      </section>
+
+      <section
+        class="quests-workflow feature-page"
+        aria-labelledby="quests-title"
+        ${activePage !== "quests" ? "hidden" : ""}
+      >
+        <p class="skill-gap-note">
+          Quests are curated demo projects. Opening one does not complete it or award XP.
+          Completion records are self-reported and are not verified assessments.
+        </p>
+        <ul class="quest-list">
+          ${projectQuests.map((quest) => {
+            const progress = progressState.quests[quest.id] ?? {
+              completedTaskIds: [],
+              evidenceUrl: null,
+              awardedAt: null,
+            };
+            const skillName = skillsById.get(quest.skillId)?.name ?? quest.skillId;
+            return `<li class="quest-card">
+              <div>
+                <p class="quest-skill">${escapeHtml(skillName)}</p>
+                <h2><a href="#quest/${escapeHtml(quest.id)}">${escapeHtml(quest.title)}</a></h2>
+                <p>${escapeHtml(quest.objective)}</p>
+                <p>${progress.awardedAt ? "Reward earned · self-reported" : `${progress.completedTaskIds.length} of ${quest.tasks.length} tasks complete`}</p>
+              </div>
+              <div class="quest-card-actions">
+                <a class="button button-secondary" href="#quest/${escapeHtml(quest.id)}">Open quest</a>
+                ${renderItineraryAction({
+                  id: `quest:${quest.id}`,
+                  title: quest.title,
+                  kind: "project",
+                  skillId: quest.skillId,
+                  url: null,
+                  completed: false,
+                })}
+              </div>
+            </li>`;
+          }).join("")}
+        </ul>
+      </section>
+
+      <section
+        class="quest-detail-workflow feature-page"
+        aria-labelledby="quest-detail-title"
+        ${activePage !== "quest-detail" ? "hidden" : ""}
+      >
+        ${
+          selectedQuest && selectedQuestProgress
+            ? `<nav class="breadcrumbs" aria-label="Breadcrumb">
+                <a href="#dashboard">Dashboard</a>
+                <span aria-hidden="true">›</span>
+                <a href="#quests">Project quests</a>
+                <span aria-hidden="true">›</span>
+                <span aria-current="page">${escapeHtml(selectedQuest.title)}</span>
+              </nav>
+              <section class="quest-detail-card">
+                <p class="quest-skill">${escapeHtml(selectedQuestSkillName)}</p>
+                <h2 id="quest-detail-title">${escapeHtml(selectedQuest.title)}</h2>
+                <p>${escapeHtml(selectedQuest.objective)}</p>
+                <p><strong>Deliverable:</strong> ${escapeHtml(selectedQuest.deliverable)}</p>
+                <p>
+                  ${
+                    careerGoal.selectedRoadmap
+                      ? questSkillMatchesGoal
+                        ? `This quest develops ${escapeHtml(selectedQuestSkillName)}, a target skill in your ${escapeHtml(careerGoal.selectedRoadmap.name)} goal.`
+                        : `${escapeHtml(selectedQuestSkillName)} is not currently a target skill in your ${escapeHtml(careerGoal.selectedRoadmap.name)} goal.`
+                      : "Choose a career goal to see how this quest relates to its target skills."
+                  }
+                </p>
+                <p class="quest-reward-summary">
+                  Reward: ${selectedQuest.xp} XP and the ${escapeHtml(selectedQuest.badgeName)} badge.
+                  Complete every task and submit a GitHub repository link. Rewards are self-reported and not verified.
+                </p>
+                <section aria-labelledby="quest-tasks-title">
+                  <h3 id="quest-tasks-title">Quest tasks · ${selectedQuestProgress.completedTaskIds.length} of ${selectedQuest.tasks.length} complete</h3>
+                  <ul class="quest-task-list">
+                    ${selectedQuest.tasks.map((task) => `
+                      <li>
+                        <label>
+                          <input
+                            type="checkbox"
+                            data-quest-task="${escapeHtml(task.id)}"
+                            data-focus-target="quest-task-${escapeHtml(task.id)}"
+                            ${selectedQuestProgress.completedTaskIds.includes(task.id) ? "checked" : ""}
+                            ${selectedQuestProgress.awardedAt ? "disabled" : ""}
+                          />
+                          <span>${escapeHtml(task.label)}</span>
+                        </label>
+                      </li>`).join("")}
+                  </ul>
+                </section>
+                <section aria-labelledby="quest-resources-title">
+                  <h3 id="quest-resources-title">Resources</h3>
+                  <ul class="quest-resource-list">
+                    ${selectedQuest.resources.map((resource) => `
+                      <li>
+                        <a href="${escapeHtml(resource.url)}" target="_blank" rel="noreferrer">${escapeHtml(resource.title)}</a>
+                        ${renderItineraryAction({
+                          id: `resource:${resource.url}`,
+                          title: resource.title,
+                          kind: "resource",
+                          skillId: selectedQuest.skillId,
+                          url: resource.url,
+                          completed: false,
+                        })}
+                      </li>`).join("")}
+                  </ul>
+                </section>
+                ${selectedQuestProgress.completedTaskIds.length === selectedQuest.tasks.length && !selectedQuestProgress.evidenceUrl
+                  ? `<p class="goal-prompt" role="status">All tasks are complete. Submit the required GitHub project link to continue; the link will remain unverified.</p>`
+                  : ""}
+                <form id="quest-evidence-form" class="quest-evidence-form">
+                  <div class="field">
+                    <label for="quest-evidence">GitHub project URL</label>
+                    <input
+                      id="quest-evidence"
+                      type="url"
+                      name="evidenceUrl"
+                      placeholder="https://github.com/owner/repository"
+                      value="${escapeHtml(selectedQuestProgress.evidenceUrl ?? "")}"
+                      ${selectedQuestProgress.awardedAt ? "disabled" : ""}
+                      aria-describedby="quest-evidence-help"
+                    />
+                    <p id="quest-evidence-help" class="field-help">Only an HTTPS github.com owner/repository URL is accepted. A valid link is submitted, not verified evidence of skill.</p>
+                  </div>
+                  <button
+                    class="button button-secondary"
+                    type="submit"
+                    data-focus-target="quest-evidence-submit"
+                    ${selectedQuestProgress.awardedAt ? "disabled" : ""}
+                  >${selectedQuestProgress.evidenceUrl ? "Replace evidence link" : "Submit evidence"}</button>
+                  ${selectedQuestProgress.evidenceUrl
+                    ? `<p class="verification-status">Submitted · Unverified · <a href="${escapeHtml(selectedQuestProgress.evidenceUrl)}" target="_blank" rel="noreferrer">Open submitted repository</a></p>`
+                    : `<p class="verification-status">No project evidence submitted.</p>`}
+                </form>
+                <button class="button button-primary" type="button" data-focus-target="quest-award" data-award-quest="${escapeHtml(selectedQuest.id)}">
+                  ${selectedQuestProgress.awardedAt
+                    ? "Reward recorded"
+                    : `Claim ${selectedQuest.xp} XP and badge`}
+                </button>
+                ${
+                  selectedQuestProgress.awardedAt
+                    ? `<p class="verification-status">Reward recorded ${formatDate(selectedQuestProgress.awardedAt)} · Self-reported · Unverified</p>`
+                    : `<p class="field-help">The reward stays unavailable until all tasks are checked and evidence is submitted.</p>`
+                }
+                ${renderItineraryAction({
+                  id: `quest:${selectedQuest.id}`,
+                  title: selectedQuest.title,
+                  kind: "project",
+                  skillId: selectedQuest.skillId,
+                  url: null,
+                  completed: false,
+                })}
+              </section>`
+            : `<div class="empty-state">
+                <h2 id="quest-detail-title">Quest not found</h2>
+                <p>This destination is unavailable. Your saved progress remains unchanged.</p>
+                <a class="text-link" href="#quests">Return to available quests</a>
+              </div>`
+        }
+      </section>
+
+      <section
+        class="profile-workflow feature-page"
+        aria-labelledby="profile-title"
+        ${activePage !== "profile" ? "hidden" : ""}
+      >
+        <section class="profile-summary" aria-labelledby="profile-title">
+          <h2 id="profile-title">Quest rewards</h2>
+          <p class="profile-xp">${totalAwardedXp} XP</p>
+          <p>${awardedQuests.length} badge${awardedQuests.length === 1 ? "" : "s"} earned · self-reported and unverified</p>
+          ${
+            awardedQuests.length > 0
+              ? `<ul class="badge-list">
+                  ${awardedQuests.map((quest) => {
+                    const progress = progressState.quests[quest.id];
+                    return `<li class="badge-card">
+                      <div>
+                        <h3>${escapeHtml(quest.badgeName)}</h3>
+                        <p>${escapeHtml(quest.title)} · ${quest.xp} XP</p>
+                        <p>Completed ${formatDate(progress.awardedAt)} · Self-reported · Unverified</p>
+                        ${progress.evidenceUrl
+                          ? `<a href="${escapeHtml(progress.evidenceUrl)}" target="_blank" rel="noreferrer">View submitted evidence</a>`
+                          : ""}
+                      </div>
+                    </li>`;
+                  }).join("")}
+                </ul>`
+              : `<div class="empty-state">
+                  <p>No quest badges yet. Complete a quest's tasks and submit a GitHub project link to record your first self-reported badge.</p>
+                  <a class="text-link" href="#quests">Explore project quests</a>
+                </div>`
+          }
+        </section>
+        <section class="profile-skill-progress" aria-labelledby="profile-skills-title">
+          <h2 id="profile-skills-title">Recorded skill progress</h2>
+          ${
+            !skillsReady
+              ? `<p role="status">Recorded skills are unavailable until courses and experiences are loaded.</p>`
+              : readinessScore.status === "ready"
+              ? `<p>${readinessScore.matchedSkillCount} of ${readinessScore.targetSkillCount} distinct goal skills are represented in course mappings, experiences, or completed quests with submitted evidence.</p>
+                <ul class="skill-tags" aria-label="Recorded goal skills">
+                  ${getSkillNames(skillComparison.matchedSkillIds).map((name) => `<li>${escapeHtml(name)}</li>`).join("")}
+                </ul>`
+              : `<p class="goal-prompt">Choose a goal with target skills to see recorded progress.</p>`
+          }
+          <p class="field-help">Quest skills are recorded only after every task and evidence submission is complete. Courses, experiences, and quests do not verify mastery. This shared demo does not isolate student accounts.</p>
+        </section>
+        <section class="resume-export" aria-labelledby="resume-export-title">
+          <h2 id="resume-export-title">Resume-ready recorded skills</h2>
+          ${
+            !skillsReady
+              ? `<p role="status">Recorded skills cannot be exported until courses and experiences are loaded.</p>`
+              : resumeSkillNames.length > 0
+              ? `<p>Only recorded skills are included. Target skills without a recorded course mapping or completed quest are excluded.</p>
+                <label class="sr-only" for="resume-skill-text">Selectable resume-ready skills</label>
+                <textarea id="resume-skill-text" rows="5" readonly>${escapeHtml(resumeSkillNames.join("\n"))}</textarea>
+                <button class="button button-primary" type="button" data-copy-resume>Copy recorded skills</button>
+                <p class="field-help">If clipboard access is unavailable, select the text above and copy it manually.</p>`
+              : `<p class="empty-state">No recorded skills to export yet. Add completed courses or complete a project quest first.</p>`
+          }
+          <p class="storage-message" role="status" data-copy-message></p>
+        </section>
+      </section>
+
+      ${
+        activePage === "career-goal" || activePage === "courses"
+          ? `<button class="button button-primary save-button" type="button">Save and continue →</button>`
+          : ""
+      }
       <section class="feature-page readiness-summary" aria-labelledby="readiness-title" ${activePage !== "dashboard" ? "hidden" : ""}>
         <h2 id="readiness-title">Career readiness · recorded skill coverage</h2>
         ${careerGoal.targetProfile ? `<p>Selected goal: ${escapeHtml(careerGoal.selectedRoadmap?.name ?? "")} · ${escapeHtml(careerGoal.selectedEmployer?.name ?? "")}</p>` : ""}
@@ -1075,29 +1565,12 @@ function render(focusTarget?: string): void {
         ${copySkillsMessage ? `<p role="status">${escapeHtml(copySkillsMessage)}</p>` : ""}
         <a href="#skill-review">Review matched and unmatched skills</a>
       </section>
-      <section class="feature-page" aria-labelledby="itinerary-title" ${activePage !== "dashboard" ? "hidden" : ""}>
-        <h2 id="itinerary-title">Saved activities · ${itinerary.activities.length}</h2>
-        ${itinerary.loaded ? `<p class="itinerary-progress">${itinerary.completedCount} of ${itinerary.activities.length} activities complete</p>` : ""}
-        <p>Completion is self-reported. It does not verify skill mastery or award a quest badge.</p>
-        <p>Saved for the demo student in the database. This prototype uses a shared demo account.</p>
-        ${itinerary.activities.length ? `<ul class="itinerary-list">${itinerary.activities.map((activity) => renderActivity(activity, true)).join("")}</ul>`
-          : `<p>${itinerary.busy ? "Loading saved activities…" : itinerary.loaded ? "No saved activities yet. Choose a recommendation in Skill review to start your itinerary." : "Load your itinerary to see saved activities."}</p>`}
-        <a href="#skill-review">Find recommendations</a>
-        ${renderLegacyItineraryReview()}
-      </section>
-      <div class="itinerary-feedback">
-        <p role="status" aria-live="polite">${escapeHtml(itinerary.message ?? "")}</p>
-        ${itinerary.failed || !itinerary.loaded ? `<button class="button button-secondary reload-itinerary" data-focus-target="reload-itinerary" type="button" ${itinerary.busy || legacyItineraryImporting ? "disabled" : ""}>Reload itinerary</button>` : ""}
-      </div>
-      ${activePage !== "dashboard" ? `<button class="button button-primary save-button" type="button" ${state.isLoading || experienceState.isLoading || transcriptController || transcriptImporting || legacyExperienceImporting ? "disabled" : ""}>
-        Save and continue →
-      </button><p class="disclaimer">Add course or experience drafts to the list before continuing.</p>` : ""}
 
       <p class="disclaimer">
         Coursework suggests exposure, not verified mastery. Course availability and
         requirements must be checked in the official catalog.
       </p>
-      ${[session.message, state.persistenceMessage, experienceState.persistenceMessage, careerGoal.persistenceMessage]
+      ${[session.message, state.persistenceMessage, experienceState.persistenceMessage, careerGoal.persistenceMessage, progressState.persistenceMessage, databaseProgressMessage, databaseProgressMessage ? null : progressState.feedbackMessage]
         .filter((message): message is string => message !== null)
         .map((message) => `<p class="storage-message" role="status">${escapeHtml(message)}</p>`)
         .join("")}
@@ -1134,6 +1607,97 @@ function render(focusTarget?: string): void {
 
   root.querySelector<HTMLButtonElement>(".reload-itinerary")?.addEventListener("click", () => {
     void itineraryStore.load();
+  });
+  root.querySelector<HTMLButtonElement>("[data-review-legacy-goal]")?.addEventListener("click", () => {
+    legacyGoal = null;
+    try {
+      const raw = window.localStorage.getItem("niner-skills-quest.career-goal");
+      if (raw === null) {
+        legacyGoalMessage = "No browser goal was found.";
+      } else {
+        const value: unknown = JSON.parse(raw);
+        if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid browser goal.");
+        const record = value as Record<string, unknown>;
+        const roadmap = record.selectedRoadmapId;
+        const employer = record.selectedEmployerId;
+        if ((roadmap !== null && (typeof roadmap !== "string" || !careerRoadmaps.some((item) => item.id === roadmap)))
+          || (employer !== null && (typeof employer !== "string" || !employerProfiles.some((item) => item.id === employer)))) {
+          throw new Error("The browser goal contains unsupported selections.");
+        }
+        legacyGoal = { selectedRoadmapId: roadmap, selectedEmployerId: employer };
+        legacyGoalMessage = "Review the browser goal before replacing the shared database goal.";
+      }
+    } catch (error) {
+      legacyGoalMessage = error instanceof Error ? `Browser goal could not be reviewed: ${error.message}` : "Browser goal could not be reviewed.";
+    }
+    render();
+  });
+  root.querySelector<HTMLButtonElement>("[data-discard-legacy-goal]")?.addEventListener("click", () => {
+    legacyGoal = null;
+    legacyGoalMessage = "Review discarded; nothing was imported.";
+    render();
+  });
+  root.querySelector<HTMLButtonElement>("[data-import-legacy-goal]")?.addEventListener("click", () => {
+    if (!legacyGoal) return;
+    careerGoalStore.selectGoal(legacyGoal.selectedRoadmapId, legacyGoal.selectedEmployerId);
+    legacyGoal = null;
+    legacyGoalMessage = "Browser goal selected. Check the save status; browser data was not deleted.";
+    render();
+  });
+  root.querySelector<HTMLButtonElement>("[data-review-snapshot]")?.addEventListener("click", () => {
+    snapshotReviewOpen = true;
+    selectedSnapshotActivityIds.clear();
+    snapshotMessage = progressState.itinerary.length ? "" : "No snapshot activities were found.";
+    render();
+  });
+  root.querySelectorAll<HTMLInputElement>("[data-snapshot-activity]").forEach((input) => {
+    input.addEventListener("change", () => {
+      const id = input.dataset.snapshotActivity;
+      if (!id) return;
+      if (input.checked) selectedSnapshotActivityIds.add(id);
+      else selectedSnapshotActivityIds.delete(id);
+      render();
+    });
+  });
+  root.querySelector<HTMLButtonElement>("[data-discard-snapshot]")?.addEventListener("click", () => {
+    snapshotReviewOpen = false;
+    selectedSnapshotActivityIds.clear();
+    snapshotMessage = "Snapshot review discarded; nothing was imported.";
+    render();
+  });
+  root.querySelector<HTMLButtonElement>("[data-import-snapshot]")?.addEventListener("click", async () => {
+    if (snapshotImporting || !itineraryStore.getState().loaded) return;
+    const selected = demoProgressStore.getState().itinerary.filter((item) => selectedSnapshotActivityIds.has(item.id));
+    if (!selected.length) return;
+    snapshotImporting = true;
+    snapshotMessage = "";
+    render();
+    let imported = 0;
+    for (const activity of selected) {
+      const match = matchSnapshotActivity(activity, catalogActivities);
+      if (!match || itineraryStore.getState().activities.some((item) => item.id === match.id)) {
+        snapshotMessage = `Stopped after ${imported} imports: a selected activity is unavailable or already saved. Review the remaining activities.`;
+        break;
+      }
+      await itineraryStore.add(match.id);
+      if (itineraryStore.getState().failed || !itineraryStore.getState().activities.some((item) => item.id === match.id)) {
+        snapshotMessage = `Stopped after ${imported} imports: ${itineraryStore.getState().message ?? "Save failed."}`;
+        break;
+      }
+      selectedSnapshotActivityIds.delete(activity.id);
+      imported += 1;
+      if (activity.completed) {
+        await itineraryStore.setCompleted(match.id, true);
+        if (itineraryStore.getState().failed) {
+          snapshotMessage = `${imported} activities imported, but completion could not be saved for ${activity.title}. Check the saved activity and retry manually.`;
+          break;
+        }
+      }
+    }
+    snapshotImporting = false;
+    if (!snapshotMessage) snapshotMessage = `${imported} activities imported. The snapshot was not deleted.`;
+    render();
+    announce(snapshotMessage);
   });
   root.querySelector<HTMLButtonElement>("[data-review-legacy-itinerary]")?.addEventListener("click", () => {
     selectedLegacyActivityIds.clear();
@@ -1364,7 +1928,7 @@ function render(focusTarget?: string): void {
 
   root.querySelector<HTMLFormElement>("#experience-form")?.addEventListener("submit", async (event) => {
     event.preventDefault();
-    experienceErrors = validateExperience(experienceDraft);
+    experienceErrors = validateExperience(experienceDraft, new Set(skills.map((skill) => skill.id)));
     if (Object.keys(experienceErrors).length > 0) {
       const firstInvalidField: Record<keyof ExperienceValidationErrors, string> = {
         title: "experience-title",
@@ -1583,6 +2147,59 @@ function render(focusTarget?: string): void {
     });
   });
 
+  root.querySelectorAll<HTMLButtonElement>("[data-open-quest]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const questId = button.dataset.openQuest;
+      if (questId && questsById.has(questId)) {
+        window.location.hash = `quest/${questId}`;
+      }
+    });
+  });
+
+  root.querySelectorAll<HTMLInputElement>("[data-quest-task]").forEach((checkbox) => {
+    checkbox.addEventListener("change", () => {
+      const taskId = checkbox.dataset.questTask;
+      if (selectedQuest && taskId) {
+        demoProgressStore.toggleQuestTask(selectedQuest.id, taskId);
+      }
+    });
+  });
+
+  root.querySelector<HTMLFormElement>("#quest-evidence-form")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const input = root.querySelector<HTMLInputElement>("#quest-evidence");
+    if (selectedQuest && input) {
+      demoProgressStore.submitEvidence(selectedQuest.id, input.value);
+    }
+  });
+
+  root.querySelector<HTMLButtonElement>("[data-award-quest]")?.addEventListener("click", () => {
+    if (selectedQuest) demoProgressStore.awardQuest(selectedQuest.id);
+  });
+
+  root.querySelector<HTMLButtonElement>("[data-copy-resume]")?.addEventListener("click", async () => {
+    const textArea = root.querySelector<HTMLTextAreaElement>("#resume-skill-text");
+    const message = root.querySelector<HTMLElement>("[data-copy-message]");
+    if (!textArea || !message) return;
+    if (!textArea.value.trim()) {
+      message.textContent = "There are no recorded skills to copy.";
+      return;
+    }
+
+    try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error("Clipboard access is unavailable.");
+      }
+      await navigator.clipboard.writeText(textArea.value);
+      message.textContent = "Recorded skills copied to the clipboard.";
+    } catch {
+      message.textContent =
+        "Clipboard access is unavailable. The text is selected below; copy it manually.";
+      textArea.focus();
+      textArea.select();
+    }
+  });
+
   root.querySelector<HTMLButtonElement>(".save-button")?.addEventListener("click", () => {
     if (activePage === "courses" && transcriptCandidates) {
       transcriptMessage = "Confirm or discard the transcript review before continuing.";
@@ -1594,14 +2211,15 @@ function render(focusTarget?: string): void {
       announce(careerGoal.persistenceMessage ?? getSaveAnnouncementText(state, careerGoal));
       return;
     }
-    const nextPage: Record<Exclude<AppPage, "dashboard">, AppPage> = {
+    const nextPage: Partial<Record<AppPage, AppPage>> = {
       "career-goal": "courses",
       courses: "skill-review",
       "skill-review": "dashboard",
     };
-    if (activePage !== "dashboard") {
-      announce(`Continuing to ${nextPage[activePage].replace("-", " ")}.`);
-      window.location.hash = `#${nextPage[activePage]}`;
+    const destination = nextPage[activePage];
+    if (destination) {
+      announce(`Continuing to ${destination.replace("-", " ")}.`);
+      window.location.hash = `#${destination}`;
     }
   });
 
@@ -1620,14 +2238,91 @@ function render(focusTarget?: string): void {
   });
 }
 
-itineraryStore.subscribe(() => render());
-void itineraryStore.load();
-courseSelectionStore.subscribe(() => render("course-search"));
-experienceStore.subscribe(() => render());
-careerGoalStore.subscribe(() => render());
-demoSessionStore.subscribe(() => render());
-window.addEventListener("hashchange", () => {
-  if (getActivePage() !== "courses") clearTranscript();
+function initializeApplication(catalog: ApplicationCatalog, storage: DatabaseDemoStorage): void {
+  courses = catalog.courses;
+  skills = catalog.skills;
+  catalogActivities = catalog.activities;
+  careerRoadmaps = catalog.careerRoadmaps;
+  employerProfiles = catalog.employerProfiles;
+  skillsById = new Map(catalog.skills.map((skill) => [skill.id, skill]));
+  courseSelectionStore = new CourseSelectionStore(undefined, courses, catalog.skills);
+  careerGoalStore = new CareerGoalStore(
+    storage,
+    careerRoadmaps,
+    employerProfiles,
+  );
+  recommendationStore = new RecommendationStore(catalog.recommendations, catalogActivities);
+  demoProgressStore = new DemoProgressStore(storage, projectQuests);
+  experienceStore = new ExperienceStore(undefined, skills);
+
+  courseSelectionStore.subscribe(() => render("course-search"));
+  experienceStore.subscribe(() => render());
+  careerGoalStore.subscribe(() => render());
+  demoProgressStore.subscribe(() => render());
+  demoSessionStore.subscribe(() => render());
+  itineraryStore.subscribe(() => render());
+  void itineraryStore.load();
+  window.addEventListener("hashchange", () => {
+    if (getCurrentRoute().page !== "courses") clearTranscript();
+    render();
+  });
   render();
-});
-render();
+}
+
+async function loadApplication(): Promise<void> {
+  root.innerHTML = `
+    <main class="app-shell" aria-labelledby="page-title">
+      <h1 id="page-title">Niner Skills Quest</h1>
+      <p role="status">Loading application data from the database...</p>
+    </main>
+  `;
+
+  try {
+    const [response, progressResponse] = await Promise.all([
+      fetch("/api/catalog"),
+      fetch("/api/demo-progress"),
+    ]);
+    if (!response.ok) {
+      throw new Error("The application data could not be loaded from the database.");
+    }
+    if (!progressResponse.ok) {
+      const body: unknown = await progressResponse.json();
+      throw new Error(body && typeof body === "object" && "error" in body &&
+        typeof body.error === "string" ? body.error : "Demo progress could not be loaded.");
+    }
+
+    const catalog = (await response.json()) as ApplicationCatalog;
+    if (!Array.isArray(catalog.activities) || !catalog.activities.every((activity) =>
+      activity && typeof activity.id === "string" && typeof activity.title === "string"
+      && typeof activity.skillId === "string" && typeof activity.url === "string"
+      && ["elective", "project", "practice-resource"].includes(activity.type)
+      && (activity.url === "" || /^https?:\/\//i.test(activity.url))
+    )) throw new Error("The database returned invalid itinerary recommendations.");
+    const rows = await progressResponse.json();
+    if (!Array.isArray(rows)) throw new Error("Saved demo progress is invalid.");
+    const storage = new DatabaseDemoStorage(rows, (message) => {
+      databaseProgressMessage = message;
+      queueMicrotask(() => render());
+    });
+    initializeApplication(catalog, storage);
+  } catch (error) {
+    const message =
+      error instanceof Error
+        ? error.message
+        : "The application data could not be loaded from the database.";
+    root.innerHTML = `
+      <main class="app-shell" aria-labelledby="page-title">
+        <h1 id="page-title">Niner Skills Quest</h1>
+        <p role="alert">${escapeHtml(message)}</p>
+        <button class="button button-primary" type="button" data-retry-load>
+          Try again
+        </button>
+      </main>
+    `;
+    root.querySelector<HTMLButtonElement>("[data-retry-load]")?.addEventListener("click", () => {
+      void loadApplication();
+    });
+  }
+}
+
+void loadApplication();

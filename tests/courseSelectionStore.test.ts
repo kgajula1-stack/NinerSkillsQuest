@@ -16,11 +16,15 @@ function createStorage(initialValue: string | null = null) {
   };
 }
 
+function createStore(storage: Pick<Storage, "getItem" | "setItem">) {
+  return new CourseSelectionStore(storage, courses, skills);
+}
+
 describe("course selection state", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("adds supported courses once and derives each mapped skill once", () => {
-    const store = new CourseSelectionStore(createStorage());
+    const store = createStore(createStorage());
 
     store.addCourse("itcs-2214");
     store.addCourse("itcs-2214");
@@ -29,6 +33,10 @@ describe("course selection state", () => {
     expect(store.getState().skills.map((skill) => skill.id)).toEqual([
       "java",
       "object-oriented-programming",
+      "data-structures",
+      "algorithms",
+      "version-control",
+      "software-testing",
     ]);
   });
 
@@ -122,17 +130,21 @@ describe("course selection state", () => {
 
   it("persists course IDs and restores them on a new store", () => {
     const storage = createStorage();
-    const firstStore = new CourseSelectionStore(storage);
+    const firstStore = createStore(storage);
     firstStore.addCourse("itcs-2214");
     firstStore.addCourse("itis-3200");
 
-    const restoredStore = new CourseSelectionStore(storage);
+    const restoredStore = createStore(storage);
 
     expect(JSON.parse(storage.value ?? "null")).toEqual(["itcs-2214", "itis-3200"]);
     expect(restoredStore.getState().completedCourseIds).toEqual(["itcs-2214", "itis-3200"]);
     expect(restoredStore.getState().skills.map((skill) => skill.id)).toEqual([
       "java",
       "object-oriented-programming",
+      "data-structures",
+      "algorithms",
+      "version-control",
+      "software-testing",
       "information-security",
       "networking",
     ]);
@@ -142,7 +154,7 @@ describe("course selection state", () => {
     const storage = createStorage(
       JSON.stringify(["itcs-2214", "unknown-course", 4, "itcs-2214"]),
     );
-    const store = new CourseSelectionStore(storage);
+    const store = createStore(storage);
 
     expect(store.getState().completedCourseIds).toEqual(["itcs-2214"]);
     expect(store.getState().persistenceMessage).toMatch(/invalid and have been skipped/i);
@@ -159,7 +171,7 @@ describe("course selection state", () => {
         throw new Error("storage is full");
       },
     };
-    const store = new CourseSelectionStore(storage);
+    const store = createStore(storage);
 
     store.addCourse("itcs-2214");
 
@@ -168,15 +180,14 @@ describe("course selection state", () => {
   });
 
   it("reports malformed saved data without preventing new selections", () => {
-    const store = new CourseSelectionStore(createStorage("{not json"));
+    const store = createStore(createStorage("{not json"));
 
     expect(store.getState().completedCourseIds).toEqual([]);
     expect(store.getState().persistenceMessage).toMatch(/saved course data was invalid/i);
 
     store.addCourse(courses[0].id);
     expect(store.getState().persistenceMessage).toBeNull();
-    expect(store.getState().skills).toHaveLength(2);
-    expect(skills).toHaveLength(11);
+    expect(store.getState().skills).toHaveLength(courses[0].skillIds.length);
   });
 
   it("reports failures reading saved selections", () => {
@@ -186,7 +197,7 @@ describe("course selection state", () => {
       },
       setItem: (_key: string, _value: string) => undefined,
     };
-    const store = new CourseSelectionStore(storage);
+    const store = createStore(storage);
 
     expect(store.getState().persistenceMessage).toMatch(/could not be loaded/i);
     store.addCourse("itcs-2214");

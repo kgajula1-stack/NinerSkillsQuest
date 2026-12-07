@@ -1,4 +1,4 @@
-import { itineraryRecommendations, type ItineraryRecommendation } from "../data/itineraryRecommendations";
+import { itineraryRecommendations, legacyCatalogActivities, type ItineraryRecommendation } from "../data/itineraryRecommendations";
 
 const STORAGE_KEY = "niner-skills-quest.itinerary";
 
@@ -15,7 +15,7 @@ export function readLegacyItinerary(storage: Pick<Storage, "getItem">): {
     return { candidates: [], issues: ["The browser itinerary contains invalid JSON."] };
   }
   if (!Array.isArray(values)) return { candidates: [], issues: ["The browser itinerary is not a list."] };
-  const catalog = new Map(itineraryRecommendations.map((activity) => [activity.id, activity]));
+  const catalog = new Map([...legacyCatalogActivities, ...itineraryRecommendations].map((activity) => [activity.id, activity]));
   const candidates: ItineraryRecommendation[] = [];
   const seen = new Set<string>();
   let skipped = 0;

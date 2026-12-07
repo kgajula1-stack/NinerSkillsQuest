@@ -8,6 +8,9 @@ export interface Course {
   code: string;
   title: string;
   skillIds: string[];
+  sourceUrl?: string;
+  catalogYear?: string;
+  credits?: number;
 }
 
 export const experienceTypes = [
@@ -54,6 +57,7 @@ export interface CareerRoadmap {
   name: string;
   description: string;
   skillIds: string[];
+  sourceUrl?: string;
 }
 
 export interface EmployerProfile {

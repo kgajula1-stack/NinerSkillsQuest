@@ -20,7 +20,7 @@ export function parseTranscriptText(
   text: string,
   catalog: readonly Course[],
 ): TranscriptCourseCandidate[] {
-  const matches = [...text.matchAll(/\b(ITCS|ITIS)\s*(\d{4})\b/gi)];
+  const matches = [...text.matchAll(/\b(ITCS|ITIS|ITSC)\s*(\d{4})\b/gi)];
   return matches.map((match, index) => {
     const code = `${match[1].toUpperCase()} ${match[2]}`;
     const nextMatch = matches[index + 1];

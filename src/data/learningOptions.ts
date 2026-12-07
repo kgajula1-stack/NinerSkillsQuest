@@ -1,3 +1,5 @@
+import { roadmapSkills } from "./roadmapSkills";
+
 export interface LearningResource {
   title: string;
   url: string;
@@ -58,6 +60,29 @@ export const learningOptionsBySkillId: Record<string, LearningOptions> = {
     catalogSearchTerm: "Web development",
     resources: [{ title: "MDN web development", url: "https://developer.mozilla.org/en-US/docs/Learn_web_development" }],
   },
+  programming: {
+    catalogSearchTerm: "Computer programming",
+    resources: [{ title: "Computer science roadmap", url: "https://roadmap.sh/computer-science" }],
+  },
+  "data-structures": {
+    catalogSearchTerm: "Data structures",
+    resources: [{ title: "Computer science roadmap", url: "https://roadmap.sh/computer-science" }],
+  },
+  algorithms: {
+    catalogSearchTerm: "Algorithms",
+    resources: [{ title: "Computer science roadmap", url: "https://roadmap.sh/computer-science" }],
+  },
+  "operating-systems": {
+    catalogSearchTerm: "Operating systems",
+    resources: [{ title: "Computer science roadmap", url: "https://roadmap.sh/computer-science" }],
+  },
+  ...Object.fromEntries(roadmapSkills.map(({ id, name, roadmap }) => [
+    id,
+    {
+      catalogSearchTerm: name,
+      resources: [{ title: "Explore a related roadmap", url: roadmap }],
+    },
+  ])),
   communication: {
     catalogSearchTerm: "Communication studies",
     resources: [

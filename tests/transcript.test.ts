@@ -4,9 +4,9 @@ import { parseTranscriptPdf, parseTranscriptText } from "../src/data/transcript"
 
 describe("synthetic transcript extraction", () => {
   it("identifies supported completed courses as review candidates", () => {
-    expect(parseTranscriptText("ITCS 2214 Data Structures A", courses)).toEqual([
+    expect(parseTranscriptText("ITSC 2214 Data Structures A", courses)).toEqual([
       {
-        code: "ITCS 2214",
+        code: "ITSC 2214",
         title: "Data Structures",
         grade: "A",
         courseId: "itcs-2214",
@@ -18,7 +18,7 @@ describe("synthetic transcript extraction", () => {
 
   it("does not credit failed, in-progress, incomplete, withdrawn, or unrecognized courses", () => {
     const parsed = parseTranscriptText(
-      "ITCS 2214 Data Structures F ITIS 3200 Info Security IP ITCS 9999 Unknown A ITCS 3155",
+      "ITSC 2214 Data Structures F ITIS 3200 Info Security IP ITCS 9999 Unknown A ITSC 3155",
       courses,
     );
 
@@ -33,7 +33,7 @@ describe("synthetic transcript extraction", () => {
   });
 
   it("does not mistake an article in a title for a passing grade", () => {
-    const [course] = parseTranscriptText("ITCS 2214 A Study of Algorithms F", courses);
+    const [course] = parseTranscriptText("ITSC 2214 A Study of Algorithms F", courses);
     expect(course.status).toBe("excluded");
     expect(course.grade).toBe("F");
   });

@@ -11,7 +11,6 @@ export interface CourseSelectionState extends StudentSelections {
   persistenceMessage: string | null;
   isLoading: boolean;
 }
-
 type Listener = (state: CourseSelectionState) => void;
 
 export class CourseSelectionStore {
@@ -276,5 +275,3 @@ export class CourseSelectionStore {
     }
   }
 }
-
-export const courseSelectionStore = new CourseSelectionStore();

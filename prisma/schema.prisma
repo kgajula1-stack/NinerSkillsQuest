@@ -15,6 +15,7 @@ model Student {
   updatedAt       DateTime           @updatedAt
   courseSelections StudentCourse[]
   careerGoal      StudentCareerGoal?
+  demoProgress    DemoProgress[]
   itinerary       ItineraryActivity[]
   experiences     StudentExperience[]
 
@@ -25,6 +26,10 @@ model Course {
   id              String          @id
   code            String          @unique
   title           String
+  catalogYear     String?
+  credits         Int?
+  sourceUrl       String?
+  verifiedAt      DateTime?
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
   skillMappings   CourseSkill[]
@@ -49,6 +54,7 @@ model Skill {
 model CourseSkill {
   courseId String
   skillId  String
+  basis    String?
   course   Course @relation(fields: [courseId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   skill    Skill  @relation(fields: [skillId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
@@ -74,6 +80,8 @@ model CareerRoadmap {
   id            String             @id
   name          String             @unique
   description   String
+  sourceUrl     String?
+  verifiedAt    DateTime?
   createdAt     DateTime           @default(now())
   updatedAt     DateTime           @updatedAt
   skillMappings RoadmapSkill[]
@@ -85,6 +93,7 @@ model CareerRoadmap {
 model RoadmapSkill {
   roadmapId String
   skillId   String
+  basis     String?
   roadmap   CareerRoadmap @relation(fields: [roadmapId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   skill     Skill         @relation(fields: [skillId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
@@ -126,12 +135,27 @@ model Recommendation {
   type      String
   title     String
   url       String
+  active    Boolean  @default(true)
+  sourceUrl String?
+  verifiedAt DateTime?
   createdAt DateTime @default(now())
   skill     Skill    @relation(fields: [skillId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   savedActivities ItineraryActivity[]
 
   @@index([skillId])
   @@map("recommendations")
+}
+
+model DemoProgress {
+  studentId String   @db.Uuid
+  category  String
+  data      Json
+  revision  Int      @default(1)
+  updatedAt DateTime @updatedAt
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([studentId, category])
+  @@map("demo_progress")
 }
 
 model ItineraryActivity {

@@ -7,21 +7,47 @@ exposure or targets, not verified skill mastery.
 
 ## Setup
 
-Requires Node.js 22.12+.
+Requires Node.js 22.12+ and a configured local/development PostgreSQL database.
+Follow
+[docs/database-setup.md](./docs/database-setup.md) to create the database,
+configure `.env`, apply migrations, and seed the catalog.
 
 ```sh
 npm install
+npm run db:generate
+npm run db:migrate
+npm run db:seed
+```
+
+Start the API and frontend in separate terminals:
+
+```sh
+npm run dev:api
+```
+
+```sh
 npm run dev
 ```
 
-Vite prints a local URL after the development server starts.
+Open the local URL Vite prints. The browser loads the course, skill, roadmap,
+employer, and recommendation catalog from the PostgreSQL-backed API. The
+corresponding files in `src/data/` seed that database; the curated quest
+catalog in `src/data/quests.ts` is local demo content.
 
-For PostgreSQL and Prisma installation, local database creation, migrations,
-seeding, and teammate setup, see
-[docs/database-setup.md](./docs/database-setup.md).
+The catalog includes all 113 ITCS, ITIS, and ITSC course descriptions in the
+[2026–27 undergraduate catalog PDF](https://catalog.charlotte.edu/mime/media/view/10/5658/2026-2027-Undergraduate-Catalog.pdf).
+Some courses have no reviewed skill mappings yet and therefore add no skills.
+The five linked roadmap.sh roadmaps include 18 additional, app-authored skill
+labels; the expanded target lists can change readiness percentages.
 
-To run the database-backed course workflow, start `npm run dev:api` in one
-terminal and `npm run dev` in another.
+To update only the catalog and new-skill recommendations in an existing local
+database, preserving extra mappings and unrelated recommendations, run:
+
+```powershell
+npx tsx prisma\seed.ts --catalog-only
+```
+
+This mode does not write student or employer records or progress.
 
 ## Commands
 
@@ -41,92 +67,56 @@ npm run test:db
 The test uses a temporary student and removes it during cleanup. Point
 `DATABASE_URL_TEST` at a test database, not a shared or production database.
 
-Issue #13 verification: 50 unit tests pass across 10 files; the itinerary HTTP
-adapter test, lint, and the TypeScript/Vite production build pass. The expanded
-PostgreSQL integration test requires a migrated, seeded test database.
-
-## Saved career itinerary (issue #9)
-
-Configure `DATABASE_URL` for your development database, then apply the new
-itinerary migration and seed the recommendations:
-
-```sh
-npm run db:generate
-npm run db:migrate:deploy
-npm run db:seed
-```
-
-Start the API and Vite as described above. Start the demo, choose a career goal,
-and open **Skill review**. Save a suggested course, project, or practice resource
-using **Save to itinerary**. Open **Dashboard** to see its name, type, skill,
-resource link, and **Remove** button. Saved activities reopen after refresh and
-returning to the dashboard, independently of changes to your goal or courses.
-Saving is immediate; **Save and continue** is not needed for itinerary activities.
-Failures show retry instructions and **Reload itinerary** when needed.
-
-On the Dashboard, use **Mark complete** or **Mark incomplete** on any saved
-activity. Its text status and the completed/total count update after the save
-succeeds and persist when you return or refresh. Completion is self-reported;
-it does not award XP, a verified badge, or recorded skill mastery. Existing and
-newly saved activities start incomplete. See the
-[issue #15 review notes](./docs/issue_details/issue-15-test-results.md).
-
-Use **Move earlier** / **Move later** to prioritize saved activities. The first
-incomplete activity in your chosen order is labeled **Next activity**. Order
-saves immediately and survives refresh; a failed save restores the previous
-order. See the [issue #14 review notes](./docs/issue_details/issue-14-test-results.md).
-
-The Dashboard also shows career readiness as recorded skill coverage for the
-selected roadmap and employer: distinct matched target skills divided by
-distinct target skills, rounded to a whole percent. It explains the counts and
-formula and updates when recorded courses, experiences, or the goal change. Missing goals,
-empty targets, and unavailable course data show guidance. This score is not a
-hiring probability or verified mastery. See the
-[issue #13 review notes](./docs/issue_details/issue-13-test-results.md).
-The dashboard lists matched and unrecorded targets, links to their suggestions,
-and shows a pathway from the most recently recorded course to an unrecorded
-target. The pathway is not a prerequisite sequence or readiness assessment.
-Use **Copy skills to clipboard** to copy the goal and recorded-skill summary.
-**Save and continue** moves from career goal to courses, skill review, and
-dashboard; add drafts to their lists first and confirm or discard a transcript
-preview before continuing.
-
-The itinerary uses the API's existing fixed demo student. Storage is scoped by
-student ID on the server; authenticated account selection remains future work.
-Recommendations include illustrative courses, project ideas, and learning
-resources; completed catalog courses are excluded from new suggestions.
-On the Dashboard, review previous browser itinerary entries and explicitly
-select which to import. Browser data is not deleted. Run the database seed
-after updating to add the new recommendation records.
-
-Run `npm run test:itinerary` for the HTTP tests with an in-memory database adapter.
-See [issue #9 review and verification](./docs/issue_details/issue-9-test-results.md)
-for acceptance coverage, database testing, and the manual review checklist.
+See [remaining-issues test results](./docs/remaining-issues-test-results.md)
+and [dependency audit results](./docs/dependency-audit-results.md) for prior
+feature and dependency verification.
 
 ## Usage
 
-Select **Start local demo** to open the prototype. This is a browser-local demo
-session, not identity verification or authentication. Use sample information
-only. Sign out to return to the start screen; course and goal data remain in
-the shared demo database or this browser and are not isolated by a real account.
+Select **Start local demo** to open the prototype. This is not identity
+verification or authentication. Use sample information only: completed courses, goals, itinerary, quest
+progress, evidence, and rewards are stored under one shared demo student in
+the configured database. Everyone using that development database can see or
+change the same demo records. Signing out does not erase them.
 
-Search the supported demo courses by code or title, choose a result, and select
-**Add course**. Remove individual selections at any time. With the API and
-PostgreSQL running, completed courses persist through the Prisma API and mapped
-skills are derived from their course relationships. API/database errors are
-shown in the interface. The search field, course selector, add button, and
+Search the database catalog by course code or title, choose a result, and
+select **Add course**. Remove individual selections at any time. Completed
+courses persist through the Prisma API and mapped skills are derived from their
+database relationships. Career goal options, employer profiles, and
+recommendations are also loaded from PostgreSQL. The selected career goal is
+saved to the shared local demo. API/database errors are shown in the interface.
+The search field, course selector, add button, and
 labeled remove buttons work with the keyboard; course and skill updates are
 announced to assistive technology. Choose a career roadmap and one of the
-generic Charlotte employer profiles in the career goal section. The demo
-roadmaps are Backend Developer and Full-stack Developer; the current goal and
-roadmap skill targets update immediately and persist in `localStorage`. The
-roadmap and employer selectors are keyboard accessible. With a complete goal, the skill
-comparison separates course-mapped target matches from targets not recorded by
-the current course list. Unmatched targets are not treated as proof of missing
-ability. A target skill not recorded by courses can be selected to see a
-curated learning resource and a topic to investigate in the official UNC
-Charlotte catalog. Catalog topics are suggestions, not confirmed current
-elective offerings; check the current catalog and prerequisites.
+generic Charlotte employer profiles in the career goal section. The current goal
+and roadmap skill targets update immediately and persist in PostgreSQL. The
+roadmap and employer selectors are keyboard accessible. With a complete goal,
+the dashboard shows a readiness percentage using distinct target skills
+matched by completed-course mappings, self-reported experiences, or completed quests with submitted
+evidence. The formula and counts are shown; the score is not a hiring
+probability or verified mastery. Unmatched targets are not treated as proof of
+missing ability. A target skill can show suggested courses, practice resources,
+and an associated project quest when one is available. Catalog topics are
+suggestions, not confirmed current elective offerings; check the current
+catalog and prerequisites.
+
+Add courses, electives, practice resources, or quest projects to the career
+itinerary. Activities can be reordered, removed, and marked complete or
+incomplete; completion counts and order persist in the local database. Quest
+pages show project objectives, deliverables, tasks, and resources. Students can
+save task progress and submit an HTTPS GitHub repository link as
+submitted/unverified evidence. Completing every task and submitting a link can
+record one self-reported XP reward and badge per quest. The profile shows
+rewards and recorded skill progress. Resume-ready skills can be copied to the
+clipboard; selectable text and manual-copy guidance remain available when
+clipboard access is blocked.
+
+Use the dashboard, itinerary, quest, and profile navigation links to move
+between views without clearing saved progress. Review and explicitly import a
+previous browser goal or itinerary, or activities from the older progress
+snapshot; the source data is not deleted. Existing database activities are not
+overwritten. Simultaneous edits to snapshots are rejected with a reload message.
+
 The optional synthetic transcript sample is parsed in the browser. Review
 course candidates and confirm them before import; only confirmed supported
 course IDs are saved.
@@ -163,13 +153,17 @@ issue, pull request, test, and build links required for the lab submission.
 
 ## Limitations
 
-The course catalog and mappings are illustrative, not official catalog data.
-Coursework suggestions are not verified mastery, and roadmap skill targets and
-employer profiles are fictional demo data, not verified hiring requirements or
-employer endorsements. The demo session does not authenticate users or isolate
-one student's data from another. The course API uses a fixed demo student; it
-is not suitable for real student data. Career-goal persistence remains
-browser-local. Transcript parsing supports only the synthetic sample format;
+Course codes and titles are sourced from the 2026–27 UNC Charlotte catalog;
+skill mappings are app-maintained suggestions, not official learning outcomes.
+Roadmap links point to roadmap.sh; roadmap targets are app-curated, and employer
+profiles are fictional demo data, not hiring requirements or endorsements.
+Check the applicable catalog year, offerings, prerequisites, and requirements
+with an advisor. Quest completion and evidence are self-reported. The API uses
+a fixed demo student and binds to loopback; it does not authenticate users or
+isolate their data and must not be used for real student data or exposed
+publicly. The demo progress table has restrictive RLS, but Supabase Auth,
+per-user RLS policies, and hosted rollout are deferred. Transcript parsing
+supports only the synthetic sample format;
 do not upload a real transcript or personal information. The PDF is read in
 the browser, and only selected course IDs are sent to the shared demo API
 after confirmation. Discarding a preview does not save coursework; if saving
