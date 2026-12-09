@@ -3,10 +3,9 @@
 ## Summary
 
 This report records implementation and verification visible in the repository
-and local development database. It does not claim that GitHub issue statuses,
-the project board, teammate assignments, or a historical burndown were
-updated. Several code and documentation changes were already uncommitted when
-this verification began; they remain uncommitted.
+and local development database. Issue and project-board details below are a
+documented snapshot; no historical burndown is claimed. Sprint 3 integration
+was committed and merged into `main` through PR #46.
 
 ## 1. McCumber's Cube security analysis
 
@@ -19,6 +18,13 @@ confidentiality, integrity, or availability to information state and
 safeguards, gives code or audit evidence, and specifies a prioritized
 mitigation.
 
+Kaushal's individual Sprint 3 security and implementation evidence is in
+[Kaushal's Sprint 3 evidence](./Member-Contribution-Details/Security-Findings/kaushal-sprint-3-evidence.md).
+Carter's security review is in
+[Carter's security findings](./Member-Contribution-Details/Security-Findings/carter-security-issues.md);
+the current request parser has a character limit, unlike that earlier review's
+unbounded-body description.
+
 The application is a loopback-only classroom/demo prototype. It is not safe for
 real student data or hosted multi-user use.
 
@@ -26,7 +32,7 @@ real student data or hosted multi-user use.
 
 ### Implemented functionality
 
-The current working tree contains implementation and tests for:
+The repository contains implementation and tests for:
 
 - A sourced course catalog, skill mappings, multiple career roadmaps and
   illustrative employers.
@@ -54,6 +60,14 @@ configured by `DATABASE_URL_TEST` in `.env`.
 | `npm.cmd test` | Passed: 91 tests across 18 files |
 | `npm.cmd run build` | Passed: TypeScript and Vite production build |
 | `node --env-file=.env --test tests/apiDatabase.integration.mjs` | Passed: all four integration tests covering repeatable catalog-only seeding and record preservation, completed-course persistence, demo progress revision checks, and experience persistence and student scoping |
+
+### Current checkout verification at `44369b0`
+
+On December 9, `npm test` passed 108 tests across 20 files, `npm run lint`
+passed, `npm run build` passed, and `npm run test:itinerary` passed with its
+in-memory adapter. The local frontend and catalog API returned HTTP 200.
+The database integration result above is a recorded earlier run, not a rerun
+on this checkout.
 
 ### Earlier verification on `database_setup`
 
@@ -97,10 +111,11 @@ server, so that run verifies persistence for one identity only.
 ### Repository evidence and limitations
 
 The earlier verification was performed on `database_setup` at `d80ee0a`.
-The Sprint 3-related working-tree changes are not committed. The recent Git
-history contains prior Sprint 2 database commits, but does not establish
-individual Sprint 3 contributions. No teammate review or acceptance-criteria
-sign-off is claimed.
+Sprint 3 commits and merged PRs provide individual contribution evidence;
+see [Kaushal's Sprint 3 evidence](./Member-Contribution-Details/Security-Findings/kaushal-sprint-3-evidence.md),
+[Carter's contribution details](./Member-Contribution-Details/carter-details.md),
+and [Neil's contribution details](./Member-Contribution-Details/neil-details.md).
+No teammate review or acceptance-criteria sign-off is claimed here.
 
 ## 3. Sprint backlog and project-board snapshot
 
@@ -125,8 +140,8 @@ findings pending separate Prisma upgrade work.
 
 A historical burndown cannot be reconstructed from available evidence: sprint
 start/end dates, initial planned story points, daily remaining points, and
-individual work estimates were not available. The verified snapshot is **12
-open issues**, not 12 story points. Treating issue count as story points or
+individual work estimates were not available. The documented snapshot is
+five open issues, not five story points. Treating issue count as story points or
 inventing a time series would be misleading. The team should record a baseline,
 remaining estimate, and date at each future check-in before submitting an
 actual burndown chart.
@@ -141,8 +156,8 @@ actual burndown chart.
   than deleting records; the API serves only active recommendations.
 - Retained the fixed-student local demo scope rather than pretending the
   existing browser sign-in provides authentication.
-- Did not force-upgrade Prisma to version 7: it is a major migration and the
-  database integration test environment is not configured.
+- Did not force-upgrade Prisma to version 7: it is a major migration requiring
+  coordinated review and database integration validation.
 - The initial playtest found stale reference data and placeholder links in the
   then-running local database. The local seed was subsequently run and the API
   confirmed the expanded catalog and no `example.test` recommendation URLs.

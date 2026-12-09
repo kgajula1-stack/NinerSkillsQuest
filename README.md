@@ -4,6 +4,16 @@ Niner Skills Quest is a local demo that helps UNC Charlotte students explore
 how their recorded learning relates to a career goal. It suggests courses,
 resources, and project quests to help plan next steps.
 
+## Team
+
+- Kaushal Gajula
+- Carter Hofmann
+- Jed Duncan
+- Francis Gning
+- Neil Epuru
+
+The team did not assign individual Scrum roles.
+
 ## What you can do
 
 1. Choose a career roadmap and a fictional Charlotte employer.
@@ -98,7 +108,7 @@ not authenticate users or isolate their data. See the
 
 - [Assignment deliverables and screenshots](./docs/assignment-deliverables.md)
 - [Contribution details](./docs/Member-Contribution-Details/kaushal-details.md)
-- [Feature test results](./docs/remaining-issues-test-results.md)
+- [Sprint 3 deliverables and test results](./docs/sprint-3-deliverables.md)
 - [Dependency audit results](./docs/dependency-audit-results.md)
 
 GitHub Copilot assisted with implementation, tests, and documentation. Figma

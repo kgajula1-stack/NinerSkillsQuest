@@ -34,9 +34,10 @@ attacker access to the local machine.
   documentation.
 - A UI sign-in screen and a loopback binding do not prove identity. CORS is
   also not an authorization control.
-- The database integration test was not run for this snapshot because
-  `DATABASE_URL_TEST` is not configured. No hosted or production database was
-  changed.
+- Four database integration tests passed against an isolated, migrated and
+  seeded local database, as recorded in
+  [Sprint 3 deliverables](./sprint-3-deliverables.md).
+  No hosted or production database was changed during that verification.
 
 ## Backlog and review
 
