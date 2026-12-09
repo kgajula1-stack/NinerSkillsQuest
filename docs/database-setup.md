@@ -2,17 +2,12 @@
 
 ## Phase 1 status
 
-PostgreSQL with Prisma is implemented. The earlier initial migration and
-illustrative seed were previously verified in a Supabase development database;
-the newer migration and seed have not been deployed there.
-The historical hosted verification did not include the later progress or
-experience migrations.
-
-The Supabase verification transferred schema and illustrative seed data only;
-it did not copy local course selections. Teammate access remains unverified.
-Course selections, career goals, itinerary, quest progress, evidence, and
-rewards are stored for a single shared demo student in local PostgreSQL.
-Demo sign-in remains browser-local and is not authentication.
+PostgreSQL with Prisma is implemented. The Supabase development database has
+the current committed migrations and a snapshot of the local application data,
+followed by the current reference seed. The source snapshot had no course
+selections, goals, itinerary, progress, or experiences. Teammate access remains
+unverified. The local app continues to use local PostgreSQL; demo sign-in remains
+browser-local and is not authentication.
 
 ## Selected persistence scope
 
@@ -482,13 +477,18 @@ team runs.
 
 ## Supabase development database
 
-The existing development project was verified with the previous schema and
-illustrative seed. The new sourced-catalog migration and seed are local-only and
-have not been applied to Supabase. Do not deploy the shared demo API or its
-progress table to a hosted project for real users: authentication, RLS,
-least-privilege grants, and per-user access tests are future work. Review the
-remote migration history and target and obtain explicit confirmation before
-any hosted changes. Never put connection credentials in source files or chat.
+The development project has the seven committed Prisma migrations and a
+local-data snapshot updated with the current reference seed. RLS is enabled
+and direct grants to `PUBLIC`, `anon`, `authenticated`, and `service_role`
+are revoked on its application tables and Prisma migration table. This
+additional hosted hardening is not fully encoded in the committed migrations;
+review RLS and grants when recreating the database or adding tables. The server
+requires an appropriately privileged database role.
+
+Do not use the shared demo API for real users: authentication, least-privilege
+server access, and per-user access tests are future work. Review the remote
+migration history and target and obtain explicit confirmation before hosted
+changes. Never put connection credentials in source files or chat.
 
 ## Teammate connection options
 

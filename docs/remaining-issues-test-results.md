@@ -1,5 +1,34 @@
 # Remaining open issues: implementation and test results
 
+## Follow-up verification
+
+The current working tree passed `npm test` (95 tests), `npm run lint`,
+`npm run build`, and `npm run test:itinerary`. Four `npm run test:db`
+integration tests passed against an isolated, migrated and seeded copy of
+the local database. At the time of verification, count-formatting and
+seed-preservation tests were not yet integrated into main.
+
+Browser checks covered quest tasks, evidence validation and replacement
+before reward, reward persistence, readiness updates, itinerary ordering and
+completion, resume copy and its empty and manual-copy states, navigation, and
+recovery. Quest evidence cannot be replaced after the reward is claimed.
+The repository owner waived the teammate-review requirement for otherwise
+complete stories; this is not a human teammate review.
+
+The local demo database was backed up, upgraded with the five pending
+migrations, and seeded with the owner's approval. Existing course selections,
+career goals, and demo progress were unchanged; itinerary and experience
+tables did not exist before the upgrade. The resulting schema matches the
+Prisma datamodel. The catalog API returned 113 courses, 5 roadmaps, 3
+employers, mappings, and 164 active activities without `example.test` URLs.
+An older applied migration's checksum still differs from its checked-in file;
+its history was not rewritten. This remains a shared, unauthenticated demo.
+
+Issues #9 and #17 remain open for account isolation. #11 remains open because
+post-reward evidence replacement is disabled. #27 and #28 remain open pending
+integration of their new regression coverage into main and outstanding
+verification.
+
 ## Verification performed
 
 - `npm test` — 45 tests passed across 13 files.
@@ -40,5 +69,5 @@ account-isolation acceptance criteria in #9 and #17 are deferred rather than
 claimed as satisfied. These issues should remain open until real identity and
 secure ownership are implemented and tested.
 
-No teammate review is claimed. The issue acceptance criteria requesting a
-teammate review remain a team follow-up.
+No teammate review is claimed; the owner explicitly waived that requirement
+for otherwise-complete stories.

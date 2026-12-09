@@ -908,6 +908,63 @@ select {
   white-space: pre-wrap;
 }
 
+.experience-inventory {
+  display: grid;
+  gap: 12px;
+}
+
+.experience-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.experience-stat {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  padding: 11px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: #fff;
+}
+
+.experience-stat strong {
+  color: var(--color-text);
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+.experience-stat span {
+  color: var(--color-muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.experience-inventory-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.experience-inventory-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.experience-inventory-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.experience-no-results {
+  margin: 0;
+}
+
 .experience-item-actions {
   display: flex;
   flex: 0 0 auto;
@@ -1341,6 +1398,15 @@ select {
 
   .goal-fields {
     grid-template-columns: 1fr;
+  }
+
+  .experience-inventory-controls {
+    grid-template-columns: 1fr;
+  }
+
+  .experience-inventory-actions {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
   .page-navigation a {

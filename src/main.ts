@@ -15,14 +15,16 @@ import { getRecordedSkillIds, getResumeSkillNames } from "./data/recordedSkills"
 import { DemoProgressStore, type ItineraryActivity } from "./state/demoProgressStore";
 import { DatabaseDemoStorage } from "./state/databaseDemoStorage";
 import { projectQuests, questsById, questsBySkillId } from "./data/quests";
+import { filterExperiences, serializeExperiencesCsv, summarizeExperiences } from "./data/experienceInventory";
 import { ExperienceStore, validateExperience } from "./state/experienceStore";
 import { readLegacyExperiences, type LegacyExperience } from "./state/legacyExperiences";
-import { experienceTypes, type ExperienceInput, type ExperienceValidationErrors } from "./types";
+import { experienceTypes, type ExperienceInput, type ExperienceType, type ExperienceValidationErrors } from "./types";
 import { calculateReadiness } from "./data/readiness";
 import { itineraryStore } from "./state/itineraryStore";
 import { readLegacyItinerary } from "./state/legacyItinerary";
 import { matchSnapshotActivity } from "./state/snapshotItinerary";
 import { itineraryRecommendations, recommendationsForSkill, activityTypeLabels } from "./data/itineraryRecommendations";
+import { dashboardItinerarySummary, itineraryProgressSummary } from "./data/itinerarySummary";
 import type { ItineraryRecommendation } from "./data/itineraryRecommendations";
 import { parseTranscriptPdf, type TranscriptCourseCandidate } from "./data/transcript";
 import "./style.css";
@@ -64,6 +66,8 @@ function getApplicationRoot(): HTMLDivElement {
 const root = getApplicationRoot();
 const announcer = document.querySelector<HTMLDivElement>("#announcer");
 let searchQuery = "";
+let experienceSearchQuery = "";
+let experienceCategoryFilter: ExperienceType | "" = "";
 let draftCourseId = "";
 let activeEntryTab: "course" | "experience" = "course";
 let editingExperienceId: string | null = null;
@@ -212,10 +216,6 @@ function escapeHtml(value: string): string {
 
 function formatDate(value: string | null): string {
   return value ? new Date(value).toLocaleDateString() : "Date unavailable";
-}
-
-function formatActivityCount(count: number): string {
-  return `${count} ${count === 1 ? "activity" : "activities"}`;
 }
 
 function clearTranscript(): void {
@@ -472,13 +472,67 @@ function renderExperienceInventory(
       ? `<p role="status">Loading experiences...</p>`
       : `<p role="status">Experiences are unavailable.</p><button class="text-button" type="button" data-reload-experiences>Reload experiences</button>`;
   }
-  if (experienceState.experiences.length === 0) {
-    return `<p class="mapped-empty">No projects or experiences added yet.</p>`;
-  }
+  const summary = summarizeExperiences(experienceState.experiences);
+  const matchingExperiences = filterExperiences(
+    experienceState.experiences,
+    skillsById,
+    experienceSearchQuery,
+    experienceCategoryFilter,
+  );
+  const hasActiveFilters = Boolean(experienceSearchQuery.trim() || experienceCategoryFilter);
 
   return `
-    <ul class="selected-list">
-      ${experienceState.experiences
+    <div class="experience-inventory">
+      <div class="experience-summary" aria-label="Experience summary statistics">
+        <div class="experience-stat">
+          <strong>${summary.totalExperiences}</strong>
+          <span>Total experiences</span>
+        </div>
+        <div class="experience-stat">
+          <strong>${summary.uniqueRecordedSkills}</strong>
+          <span>Unique recorded skills</span>
+        </div>
+      </div>
+      <div class="experience-inventory-controls">
+        <div class="field">
+          <label for="experience-inventory-search">Search experiences</label>
+          <input
+            id="experience-inventory-search"
+            data-focus-target="experience-inventory-search"
+            type="search"
+            value="${escapeHtml(experienceSearchQuery)}"
+            placeholder="Title, description, or skill"
+            autocomplete="off"
+          />
+        </div>
+        <div class="field">
+          <label for="experience-category-filter">Filter by category</label>
+          <select
+            id="experience-category-filter"
+            data-focus-target="experience-category-filter"
+          >
+            <option value="">All categories</option>
+            ${experienceTypes.map((type) =>
+              `<option value="${escapeHtml(type)}" ${experienceCategoryFilter === type ? "selected" : ""}>${escapeHtml(type)}</option>`,
+            ).join("")}
+          </select>
+        </div>
+      </div>
+      <div class="experience-inventory-actions">
+        <button class="text-button" type="button" data-reset-experience-filters ${hasActiveFilters ? "" : "disabled"}>
+          Reset search and filters
+        </button>
+        <button class="button button-secondary" type="button" data-export-experiences ${summary.totalExperiences > 0 ? "" : "disabled"}>
+          Export CSV
+        </button>
+      </div>
+      ${
+        summary.totalExperiences === 0
+          ? `<p class="mapped-empty">No projects or experiences added yet.</p>`
+          : matchingExperiences.length === 0
+            ? `<p class="empty-state experience-no-results" role="status">No experiences match your search and category. Reset search and filters to see all experiences.</p>`
+            : `<ul class="selected-list">
+      ${matchingExperiences
         .map(
           (experience) => `
             <li class="selected-course experience-card">
@@ -523,8 +577,22 @@ function renderExperienceInventory(
             </li>`,
         )
         .join("")}
-    </ul>
+      </ul>`
+      }
+    </div>
   `;
+}
+
+function downloadExperienceCsv(): void {
+  const csv = serializeExperiencesCsv(experienceStore.getState().experiences, skillsById);
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "niner-skills-quest-experiences.csv";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 function renderActivity(activity: ItineraryRecommendation, saved: boolean): string {
@@ -854,7 +922,7 @@ function render(focusTarget?: string): void {
         <div class="dashboard-actions">
           <a class="dashboard-card dashboard-action" href="#itinerary">
             <h2>Career itinerary</h2>
-            <p>${itinerary.loaded ? `${formatActivityCount(itinerary.activities.length)} saved · ${itinerary.completedCount} complete` : "Itinerary not loaded"}</p>
+            <p>${itinerary.loaded ? dashboardItinerarySummary(itinerary.activities.length, itinerary.completedCount) : "Itinerary not loaded"}</p>
             <span>Open itinerary →</span>
           </a>
           <a class="dashboard-card dashboard-action" href="#quests">
@@ -1156,7 +1224,7 @@ function render(focusTarget?: string): void {
       ${renderExperienceForm()}
       ${renderLegacyExperienceReview()}
       <section class="added-items" aria-labelledby="experience-added-title">
-        <h2 id="experience-added-title">Added items · ${experienceState.experiences.length}</h2>
+        <h2 id="experience-added-title">Experience inventory</h2>
         ${renderExperienceInventory(experienceState)}
       </section>
       <p class="disclaimer">
@@ -1269,7 +1337,7 @@ function render(focusTarget?: string): void {
         ${activePage !== "itinerary" ? "hidden" : ""}
       >
         <h2 id="itinerary-title">Saved learning activities</h2>
-        ${itinerary.loaded ? `<p>${itinerary.completedCount} of ${formatActivityCount(itinerary.activities.length)} complete.</p>` : ""}
+        ${itinerary.loaded ? `<p>${itineraryProgressSummary(itinerary.activities.length, itinerary.completedCount)}</p>` : ""}
         <p>Completion is self-reported and does not award a verified quest badge.</p>
         ${itinerary.activities.length ? `<ul class="itinerary-list">${itinerary.activities.map((activity) => renderActivity(activity, true)).join("")}</ul>`
           : `<p>${itinerary.busy ? "Loading saved activities…" : itinerary.loaded ? "No saved activities yet." : "Load your itinerary to see saved activities."}</p>`}
@@ -1792,6 +1860,27 @@ function render(focusTarget?: string): void {
     render("course-search");
   });
 
+  root.querySelector<HTMLInputElement>("#experience-inventory-search")?.addEventListener("input", (event) => {
+    const input = event.currentTarget;
+    if (!(input instanceof HTMLInputElement)) return;
+    experienceSearchQuery = input.value;
+    render("experience-inventory-search");
+  });
+  root.querySelector<HTMLSelectElement>("#experience-category-filter")?.addEventListener("change", (event) => {
+    const select = event.currentTarget;
+    if (!(select instanceof HTMLSelectElement)) return;
+    experienceCategoryFilter = experienceTypes.find((type) => type === select.value) ?? "";
+    render("experience-category-filter");
+  });
+  root.querySelector<HTMLButtonElement>("[data-reset-experience-filters]")?.addEventListener("click", () => {
+    experienceSearchQuery = "";
+    experienceCategoryFilter = "";
+    render("experience-inventory-search");
+  });
+  root.querySelector<HTMLButtonElement>("[data-export-experiences]")?.addEventListener("click", () => {
+    downloadExperienceCsv();
+  });
+
   root.querySelector<HTMLInputElement>("#transcript-file")?.addEventListener("change", async (event) => {
     const input = event.currentTarget;
     if (!(input instanceof HTMLInputElement) || !input.files?.[0]) return;
@@ -2049,6 +2138,10 @@ function render(focusTarget?: string): void {
         .getState()
         .experiences.find((entry) => entry.id === experienceId);
       if (!experienceId || !experience) {
+        return;
+      }
+
+      if (!window.confirm(`Remove "${experience.title}"? This action cannot be undone.`)) {
         return;
       }
 
