@@ -42,7 +42,20 @@ The current working tree contains implementation and tests for:
 This progress does not satisfy account-level isolation: the demo still uses a
 fixed student identity and shared state.
 
-### Verification performed for this snapshot
+### Local verification for `main` at `0ffa800`
+
+The build and Vitest suite were rerun on this checkout. Jed Duncan confirmed
+the PostgreSQL integration result in his local PowerShell session after
+generating Prisma Client. The database tests used the dedicated test database
+configured by `DATABASE_URL_TEST` in `.env`.
+
+| Check | Result |
+| --- | --- |
+| `npm.cmd test` | Passed: 91 tests across 18 files |
+| `npm.cmd run build` | Passed: TypeScript and Vite production build |
+| `node --env-file=.env --test tests/apiDatabase.integration.mjs` | Passed: all four integration tests covering repeatable catalog-only seeding and record preservation, completed-course persistence, demo progress revision checks, and experience persistence and student scoping |
+
+### Earlier verification on `database_setup`
 
 | Check | Result |
 | --- | --- |
@@ -52,16 +65,38 @@ fixed student identity and shared state.
 | `npm run db:seed` | Passed against `localhost`, database `niner_skills_quest` |
 | Catalog API smoke check | Passed: 10 courses, 12 skills, 5 roadmaps, 3 employers, 10 active recommendation groups, and zero `example.test` URLs |
 | Browser smoke check | Passed for opening the local demo, reaching the dashboard, navigating to courses and skill review, and searching ITSC courses; 8 results were shown |
-| `npm run test:db` | Not run: `DATABASE_URL_TEST` is not configured |
 | `npm audit` | Not clean: four high-severity Prisma CLI/config dependency nodes remain; see [audit results](./dependency-audit-results.md) |
 
 No hosted or production database was modified. Seeding reconciled local
 reference data and upserted the fixed demo student and illustrative
 employers; it did not create demo course selections or progress.
 
+### Browser acceptance checks on `main` at `0ffa800`
+
+The local Vite app used the real Node API with a temporary student in the
+dedicated PostgreSQL test database. The temporary student was removed after
+verification. The shared demo and hosted environments were outside this check.
+
+| Issue | Observed result |
+| --- | --- |
+| [#27](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/27) | Course search, roadmap and employer selection, and Java recommendations rendered. The catalog API returned 113 courses, 33 skills, 5 roadmaps, 3 illustrative employers, and 164 activities with no `example.test` activity URLs. The ITSC 2214 catalog page and Dev.java tutorial page both opened. The database integration suite separately covers catalog-only seed preservation and repeatability. |
+| [#28](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/28) | Dashboard showed `0 activities saved`, `1 activity saved`, and `2 activities saved`. Itinerary showed `0 of 0 activities complete`, `0 of 1 activity complete`, and `1 of 2 activities complete`. The final total survived reload. These are manual browser checks. |
+| [#11](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/11) | The Java visualizer quest accepted an HTTPS GitHub repository URL and let the student replace it. The replacement remained `Submitted · Unverified` after reload, and its link opened the expected repository. Empty input, a GitHub URL without an owner and repository, HTTP, and a non-GitHub URL showed validation messages and preserved the saved replacement. |
+
+### Account isolation carryover
+
+| Open issue | Demo behavior verified | Remaining acceptance criteria |
+| --- | --- | --- |
+| [#9](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/9) | Saved activities reopened after refresh under the demo identity. | Reopen the same itinerary under an authenticated student account. Verify that a second signed-in student cannot see or change the first student's itinerary. |
+| [#17](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/17) | The profile and progress features use the shared demo identity. | Verify that profile XP, badges, and qualifying skill progress persist for the signed-in student and stay isolated when a different student signs in. |
+
+Both issues require authenticated sessions and server-side ownership checks.
+The temporary student used for browser verification was selected by the test
+server, so that run verifies persistence for one identity only.
+
 ### Repository evidence and limitations
 
-The active branch is `database_setup`, with `d80ee0a` as its current `HEAD`.
+The earlier verification was performed on `database_setup` at `d80ee0a`.
 The Sprint 3-related working-tree changes are not committed. The recent Git
 history contains prior Sprint 2 database commits, but does not establish
 individual Sprint 3 contributions. No teammate review or acceptance-criteria
@@ -69,29 +104,22 @@ sign-off is claimed.
 
 ## 3. Sprint backlog and project-board snapshot
 
-GitHub was read at verification time. The following 12 issues were open:
+The [GitHub Project board](https://github.com/users/kgajula1-stack/projects/2)
+shows five items in **In Progress**, zero in **Todo**, and 19 in **Done**.
+The five open repository issues match the five In Progress cards.
 
-| Issue | Backlog item | Observed state |
-| --- | --- | --- |
-| #9 | Save and reopen a personalized career itinerary | Open; assigned to Reshicrom6; per-user isolation remains deferred |
-| #10 | Complete and resume quest tasks | Open; implementation and unit coverage present |
-| #11 | Submit a GitHub project link as quest evidence | Open; implementation and unit coverage present |
-| #12 | Earn quest XP and a completion badge | Open; implementation and unit coverage present; self-reported only |
-| #13 | View an explained career readiness score | Open; implementation and unit coverage present |
-| #14 | Prioritize activities in a career itinerary | Open; implementation and unit coverage present |
-| #15 | Track completion of itinerary activities | Open; implementation and unit coverage present |
-| #16 | Open a project quest for a missing skill | Open; implementation and unit coverage present |
-| #17 | View profile badges and updated skill progress | Open; implementation present; per-user isolation remains deferred |
-| #18 | Copy recorded skills for a resume | Open; implementation and unit coverage present |
-| #19 | Return to the dashboard from feature pages | Open; implementation and unit coverage present |
-| #26 | Review recorded dependency audit findings | Open; four high findings remain |
+| Open issue | Backlog item | Assignee | Verification and remaining work |
+| --- | --- | --- | --- |
+| [#9](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/9) | PBI: Save and reopen a personalized career itinerary | Reshicrom6 | The itinerary and completion count survived refresh for a temporary student on the local PostgreSQL test database. Carryover: verify authenticated account persistence and cross-account isolation. |
+| [#11](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/11) | PBI: Submit a GitHub project link as quest evidence | Unassigned | Browser checks on `0ffa800` verified URL validation, submission, replacement before reward claim, and persistence after refresh with Submitted · Unverified status. Post-reward replacement remains an open acceptance decision. |
+| [#17](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/17) | PBI: View profile badges and updated skill progress | Unassigned | Carryover: verify that XP, badges, and qualifying skill progress survive refresh for an authenticated student and stay isolated when another student signs in. The demo uses one shared identity. |
+| [#27](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/27) | Reconcile demo catalog and recommendation links with sourced data | Unassigned | On `0ffa800`, the local test API returned 113 courses and 164 activities with no placeholder activity URLs. The ITSC 2214 and Java tutorial links resolved. The catalog-only seed regression passed. The original playtest environment remains unconfirmed. |
+| [#28](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/28) | Verify and prevent activity-count grammar regressions | Unassigned | On `0ffa800`, both views displayed correct wording for zero, one, and two activities, with the completion count retained across reload. Focused regression coverage and original build reconciliation remain open. |
 
-These implementation observations do not mean the issues are complete: issue
-state was not changed, some acceptance criteria require teammate review, and
-account isolation is not implemented. Except for #9, the returned issues had
-no assignees. The GitHub integration available in this session could list and
-read issues but did not expose create/update issue or project-board operations.
-The [copy-ready drafts](./sprint-3-backlog-issue-drafts.md) are proposals only.
+Issues #10, #12–#16, #18, #19, and #26 are in Done. [#26](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/26)
+closed the audit review. The last recorded audit still lists four high-severity
+findings pending separate Prisma upgrade work.
+
 
 ### Burndown and estimation
 
@@ -138,11 +166,11 @@ reconstructed at sprint end.
 1. Have a teammate review this analysis and the user-story acceptance criteria.
 2. Add the progress-validation and isolated-playtest drafts to the GitHub
    backlog if the team approves them.
-3. Configure and verify a dedicated `DATABASE_URL_TEST` database before
+3. Rerun the integration suite against the dedicated test database after
    migration or Prisma-major-upgrade work.
 4. Keep #9 and #17 open until authenticated per-user access and isolation are
    implemented and tested.
-5. Resolve #26 with a reviewed Prisma upgrade plan and rerun the dependency
+5. Review a Prisma upgrade plan for the residual findings from #26 and rerun the dependency
    audit and database tests.
 6. Record sprint dates, points, ownership, and daily remaining work in the
    project board so a real burndown can be produced.
