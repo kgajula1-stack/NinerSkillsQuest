@@ -51,7 +51,7 @@ You need Node.js 22.12 or newer and a local PostgreSQL database.
 
 2. Create a local database and configure `DATABASE_URL` in `.env`. Start with
    `.env.example` if you do not already have an `.env` file. See the
-   [database setup guide](./docs/database-setup.md) for detailed instructions.
+   [database setup guide](./docs/sprint-2/database-setup.md) for detailed instructions.
 
 3. Generate the database client, apply the existing migrations, and seed the
    demo catalog:
@@ -76,7 +76,7 @@ You need Node.js 22.12 or newer and a local PostgreSQL database.
 
 The full seed refreshes reference data and may deactivate old
 recommendations. For catalog-only updates and other database details, see the
-[database setup guide](./docs/database-setup.md).
+[database setup guide](./docs/sprint-2/database-setup.md).
 
 ## Useful commands
 
@@ -102,14 +102,15 @@ with `DATABASE_URL_TEST`. Never point them at a shared or production database.
 
 The API uses a fixed demo student and listens on the local machine. It does
 not authenticate users or isolate their data. See the
-[database setup guide](./docs/database-setup.md) for setup and security details.
+[database setup guide](./docs/sprint-2/database-setup.md) for setup and security details.
 
 ## More information
 
-- [Assignment deliverables and screenshots](./docs/assignment-deliverables.md)
-- [Contribution details](./docs/Member-Contribution-Details/kaushal-details.md)
-- [Sprint 3 deliverables and test results](./docs/sprint-3-deliverables.md)
-- [Dependency audit results](./docs/dependency-audit-results.md)
+- [Documentation by sprint](./docs/README.md)
+- [Sprint 1 assignment deliverables](./docs/sprint-1/assignment-deliverables.md)
+- [Kaushal's Sprint 1 contribution details](./docs/sprint-1/individual-contributions/kaushal-details.md)
+- [Sprint 3 deliverables and test results](./docs/sprint-3/deliverables.md)
+- [Dependency audit results](./docs/sprint-2/dependency-audit-results.md)
 
 GitHub Copilot assisted with implementation, tests, and documentation. Figma
 MCP was used to access the design reference and export a screenshot; the

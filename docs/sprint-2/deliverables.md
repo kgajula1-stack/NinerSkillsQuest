@@ -40,8 +40,8 @@ No score prediction is made here; the instructor determines grading.
 
 | Requirement | Status | Evidence |
 | --- | --- | --- |
-| Analyze application data and relationships | Complete | [AI design review](./ai-design-review.md); [Prisma schema](../prisma/schema.prisma) |
-| Generate ORM schema, migration, and seed | Complete | [Prisma schema](../prisma/schema.prisma); [migration](../prisma/migrations/20261112200023_init/migration.sql); [seed](../prisma/seed.ts) |
+| Analyze application data and relationships | Complete | [AI design review](./ai-design-review.md); [Prisma schema](../../prisma/schema.prisma) |
+| Generate ORM schema, migration, and seed | Complete | [Prisma schema](../../prisma/schema.prisma); [migration](../../prisma/migrations/20261112200023_init/migration.sql); [seed](../../prisma/seed.ts) |
 | Review an AI-generated data-model decision | Complete | [AI design review](./ai-design-review.md) explains the normalized `RoadmapSkill` join entity |
 | UML class diagram source and rendered image | Complete | [Class diagram source](./uml/class-diagram.puml); [class diagram SVG](./uml/class-diagram.svg) |
 | UML sequence diagram source and rendered image | Complete | [Sequence source](./uml/sequence-course-save.puml); [sequence SVG](./uml/sequence-course-save.svg) |
@@ -71,7 +71,7 @@ selections.
 | Requirement | Status | Evidence / next action |
 | --- | --- | --- |
 | Provide a consistent local database setup | Complete | Each member can use PostgreSQL with the same committed Prisma migrations and seed workflow in the [database setup guide](./database-setup.md) |
-| Record individual local database operations | Complete | Local PostgreSQL setup and `npm run test:db` results are recorded in [Kaushal's](https://github.com/kgajula1-stack/NinerSkillsQuest/blob/sprint-2/docs/Member-Contribution-Details/kaushal-details.md), [Carter's](https://github.com/kgajula1-stack/NinerSkillsQuest/blob/sprint-2/docs/Member-Contribution-Details/carter-details.md), and [Jed's](https://github.com/kgajula1-stack/NinerSkillsQuest/blob/sprint-2/docs/Member-Contribution-Details/jed-details.md) contribution details |
+| Record individual local database operations | Complete | Local PostgreSQL setup and `npm run test:db` results are recorded in [Kaushal's Sprint 3 evidence](../sprint-3/individual-contributions/kaushal-security-evidence.md), [Carter's](./individual-contributions/carter-database-evidence.md), and [Jed's](./individual-contributions/jed-database-evidence.md) database evidence |
 | Confirm each teammate can access the shared Supabase database | Not verified | Kaushal's development-project verification is recorded in the [database setup guide](./database-setup.md); Carter's and Jed's evidence covers their local databases, not shared Supabase access |
 
 Local database verification does not imply shared-database access. Do not
@@ -81,8 +81,8 @@ record Supabase access unless a teammate has actually tested it.
 
 | Requirement | Status | Evidence |
 | --- | --- | --- |
-| Ignore local environment files and secrets | Complete | [`.gitignore`](../.gitignore) |
-| Provide placeholder configuration | Complete | [`.env.example`](../.env.example) |
+| Ignore local environment files and secrets | Complete | [`.gitignore`](../../.gitignore) |
+| Provide placeholder configuration | Complete | [`.env.example`](../../.env.example) |
 | Verify local `.env` is ignored and not tracked | Complete | Verified with `git check-ignore` and `git ls-files`; no credential values are included here |
 | Document secure setup | Complete | [Database setup](./database-setup.md) |
 
@@ -90,8 +90,8 @@ record Supabase access unless a teammate has actually tested it.
 
 | Requirement | Status | Evidence / next action |
 | --- | --- | --- |
-| Implement completed-course persistence through Prisma API | Complete | [Course API](../server/api.mjs); [course-selection store](../src/state/courseSelectionStore.ts) |
-| Validate successful and invalid/duplicate operations | Complete | [Database API integration test](../tests/apiDatabase.integration.mjs) |
+| Implement completed-course persistence through Prisma API | Complete | [Course API](../../server/api.mjs); [course-selection store](../../src/state/courseSelectionStore.ts) |
+| Validate successful and invalid/duplicate operations | Complete | [Database API integration test](../../tests/apiDatabase.integration.mjs) |
 | Verify add, API restart/retrieve, and remove | Complete | Local integration test and Supabase smoke test passed using temporary students that were cleaned up |
 | Link the work to a Sprint 2 issue with matching acceptance criteria | Complete | [Issue #24](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/24) records the completed story and verification |
 

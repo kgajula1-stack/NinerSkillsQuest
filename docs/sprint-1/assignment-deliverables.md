@@ -19,9 +19,10 @@ individual contributions to be reviewed independently.
 
 | Team member | Individual details |
 | --- | --- |
-| Kaushal Gajula | [Kaushal's individual details](./kaushal-details.md) |
-| Carter Hofmann | [Carter's individual details](./carter-details.md) |
-| Jed Duncan | [Jed's individual details](./jed-details.md) |
+| Kaushal Gajula | [Kaushal's individual details](./individual-contributions/kaushal-details.md) |
+| Carter Hofmann | [Carter's individual details](./individual-contributions/carter-details.md) |
+| Jed Duncan | [Jed's individual details](./individual-contributions/jed-details.md) |
+| Neil Epuru | [Neil's Sprint 3 details](../sprint-3/individual-contributions/neil-details.md) |
 
 ## Submission links
 
@@ -39,16 +40,13 @@ individual contributions to be reviewed independently.
 
 ## Shared project resources
 
-- [Issue #1 plan](./issue-1-plan.md)
-- [Issue #1 test results](./issue-1-test-results.md)
-- [Issue #2 plan](./issue-2-plan.md)
-- [Issue #2 test results](./issue-2-test-results.md)
-- [Issue #3 test results](./issue-3-test-results.md)
-- [Issue #4 plan](./issue-4-plan.md)
-- [Issue #4 test results](./issue-4-test-results.md)
-- [Carter's individual details](./carter-details.md)
-- [Jed's individual details](./jed-details.md)
-- [Kaushal's individual details](./kaushal-details.md)
+- [Issue #1 plan](./issue-details/issue-1-plan.md)
+- [Issue #1 test results](./issue-details/issue-1-test-results.md)
+- [Issue #2 plan](./issue-details/issue-2-plan.md)
+- [Issue #2 test results](./issue-details/issue-2-test-results.md)
+- [Issue #3 test results](./issue-details/issue-3-test-results.md)
+- [Issue #4 plan](./issue-details/issue-4-plan.md)
+- [Issue #4 test results](./issue-details/issue-4-test-results.md)
 
 ## Shared project evidence
 
@@ -57,15 +55,15 @@ contributor.
 
 ### Application evidence
 
-![Empty application state](./screenshots/feature-empty-state.png)
+![Empty application state](./individual-contributions/Kaushal-Screenshots/feature-empty-state.png)
 
-![Course and career-goal workflow](./screenshots/feature-course-and-goal.png)
+![Course and career-goal workflow](./individual-contributions/Kaushal-Screenshots/feature-course-and-goal.png)
 
 ### Sprint 1 evidence
 
-![GitHub Issues](./screenshots/githubIssues.png)
+![GitHub Issues](./individual-contributions/Kaushal-Screenshots/githubIssues.png)
 
-![Sprint 1 Project board](./screenshots/githubProjectboard.png)
+![Sprint 1 Project board](./individual-contributions/Kaushal-Screenshots/githubProjectboard.png)
 
 ### Shared limitations
 

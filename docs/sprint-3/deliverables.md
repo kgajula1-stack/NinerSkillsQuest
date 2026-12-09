@@ -10,7 +10,7 @@ was committed and merged into `main` through PR #46.
 ## 1. McCumber's Cube security analysis
 
 The application-specific analysis is in
-[Sprint 3 security analysis](./sprint-3-security-analysis.md). It documents
+[Sprint 3 security analysis](./security-analysis.md). It documents
 three observed concerns: no authenticated ownership for the shared demo
 student, insufficient validation of persisted progress snapshots, and four
 high-severity Prisma CLI/config dependency findings. Each entry maps
@@ -19,9 +19,9 @@ safeguards, gives code or audit evidence, and specifies a prioritized
 mitigation.
 
 Kaushal's individual Sprint 3 security and implementation evidence is in
-[Kaushal's Sprint 3 evidence](./Member-Contribution-Details/Security-Findings/kaushal-sprint-3-evidence.md).
+[Kaushal's Sprint 3 evidence](./individual-contributions/kaushal-security-evidence.md).
 Carter's security review is in
-[Carter's security findings](./Member-Contribution-Details/Security-Findings/carter-security-issues.md);
+[Carter's security findings](./individual-contributions/carter-security-issues.md);
 the current request parser has a character limit, unlike that earlier review's
 unbounded-body description.
 
@@ -79,7 +79,7 @@ on this checkout.
 | `npm run db:seed` | Passed against `localhost`, database `niner_skills_quest` |
 | Catalog API smoke check | Passed: 10 courses, 12 skills, 5 roadmaps, 3 employers, 10 active recommendation groups, and zero `example.test` URLs |
 | Browser smoke check | Passed for opening the local demo, reaching the dashboard, navigating to courses and skill review, and searching ITSC courses; 8 results were shown |
-| `npm audit` | Not clean: four high-severity Prisma CLI/config dependency nodes remain; see [audit results](./dependency-audit-results.md) |
+| `npm audit` | Not clean: four high-severity Prisma CLI/config dependency nodes remain; see [audit results](../sprint-2/dependency-audit-results.md) |
 
 No hosted or production database was modified. Seeding reconciled local
 reference data and upserted the fixed demo student and illustrative
@@ -112,9 +112,9 @@ server, so that run verifies persistence for one identity only.
 
 The earlier verification was performed on `database_setup` at `d80ee0a`.
 Sprint 3 commits and merged PRs provide individual contribution evidence;
-see [Kaushal's Sprint 3 evidence](./Member-Contribution-Details/Security-Findings/kaushal-sprint-3-evidence.md),
-[Carter's contribution details](./Member-Contribution-Details/carter-details.md),
-and [Neil's contribution details](./Member-Contribution-Details/neil-details.md).
+see [Kaushal's Sprint 3 evidence](./individual-contributions/kaushal-security-evidence.md),
+[Carter's contribution details](./individual-contributions/carter-sprint-3-evidence.md),
+and [Neil's contribution details](./individual-contributions/neil-details.md).
 No teammate review or acceptance-criteria sign-off is claimed here.
 
 ## 3. Sprint backlog and project-board snapshot

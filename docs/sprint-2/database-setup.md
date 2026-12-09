@@ -292,8 +292,8 @@ credentials or private connection strings.
 | Kaushal Gajula (local environment) | Migration status, seed, API add, duplicate and invalid-course rejection, API restart/retrieve, remove | Passed |
 | Sprint 3 local catalog refresh | Seeded the sourced catalog, demo student, and illustrative employers; confirmed active recommendations are served | Passed; local development database only |
 | Kaushal Gajula (Supabase development project) | Applied migration and seed; API add, duplicate and invalid-course rejection, API restart/retrieve, remove, temporary-student cleanup | Passed |
-| Carter Hofmann (local environment) | PostgreSQL setup, migration and seed, `npm run test:db` | Passed; see [individual contribution details](https://github.com/kgajula1-stack/NinerSkillsQuest/blob/sprint-2/docs/Member-Contribution-Details/carter-details.md) |
-| Jed Duncan (local environment) | PostgreSQL setup, migration and seed, `npm run test:db` | Passed; see [individual contribution details](https://github.com/kgajula1-stack/NinerSkillsQuest/blob/sprint-2/docs/Member-Contribution-Details/jed-details.md) |
+| Carter Hofmann (local environment) | PostgreSQL setup, migration and seed, `npm run test:db` | Passed; see [Carter's database evidence](./individual-contributions/carter-database-evidence.md) |
+| Jed Duncan (local environment) | PostgreSQL setup, migration and seed, `npm run test:db` | Passed; see [Jed's database evidence](./individual-contributions/jed-database-evidence.md) |
 | Carter Hofmann and Jed Duncan (shared Supabase project) | Shared-project connection and operations | Not verified |
 
 ## Database choice

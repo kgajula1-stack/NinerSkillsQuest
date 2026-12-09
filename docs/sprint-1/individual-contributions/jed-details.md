@@ -6,6 +6,8 @@
 
 This file records my individual assignment details separately from the shared
 links in [assignment-deliverables.md](../assignment-deliverables.md).
+My Sprint 2 database work is documented in
+[separate database evidence](../../sprint-2/individual-contributions/jed-database-evidence.md).
 
 ## My development contributions
 
@@ -31,8 +33,8 @@ persists completed courses through the Prisma API and PostgreSQL.
 
 Supporting documents:
 
-- [Issue #1 plan](../issue_details/issue-1-plan.md)
-- [Issue #1 test results](../issue_details/issue-1-test-results.md)
+- [Issue #1 plan](../issue-details/issue-1-plan.md)
+- [Issue #1 test results](../issue-details/issue-1-test-results.md)
 - [Issue #1](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/1)
 - [PR #20](https://github.com/kgajula1-stack/NinerSkillsQuest/pull/20)
 
@@ -75,26 +77,9 @@ Acceptance criteria verified:
 - Invalid saved data and storage failures produce recoverable messages.
 - Course selection and removal work with keyboard navigation.
 
-See [Issue #1 test results](../issue_details/issue-1-test-results.md) for the recorded
+See [Issue #1 test results](../issue-details/issue-1-test-results.md) for the recorded
 browser demonstration and automated test coverage.
 
-## Database setup and verification
-
-The local PostgreSQL database was configured for Prisma, initialized with the
-committed migration, and populated with the illustrative reference data using
-the seed script. See the [database setup guide](../database-setup.md) for the
-connection configuration and setup commands.
-
-The database API integration test passed:
-
-```text
-npm run test:db -> Passed: 1 test
-```
-
-The test verified that course selections persist and that database operations
-are validated.
-
-![Database setup and passing integration test](./Jed-Screenshots/dbtestevidence.png)
 ## Individual completion checklist
 
 - [x] Individual contribution details documented
@@ -102,7 +87,3 @@ are validated.
 - [x] GitHub Education evidence included
 - [x] Copilot and VS Code evidence included
 - [x] Figma MCP evidence included
-- [x] Separate database development work documented
-- [ ] Team database connection and operations verified
-- [ ] Current database verification screenshot added
-- [ ] Sprint 2 contribution linked to the final submission issue or pull request

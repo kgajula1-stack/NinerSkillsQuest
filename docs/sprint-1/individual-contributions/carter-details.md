@@ -20,8 +20,8 @@ an empty state when recommendations are unavailable.
 
 ![Missing-skill recommendations](./Carter-Screenshots/isssue-4-recommendedCourses.png)
 
-- [Issue #4 plan](../issue_details/issue-4-plan.md)
-- [Issue #4 test results](../issue_details/issue-4-test-results.md)
+- [Issue #4 plan](../issue-details/issue-4-plan.md)
+- [Issue #4 test results](../issue-details/issue-4-test-results.md)
 
 ## Individual testing evidence
 
@@ -40,28 +40,7 @@ Acceptance criteria verified:
 - Online resources have usable links.
 - The interface displays an empty state when recommendations are unavailable.
 
-## Database setup and verification
-
-The local PostgreSQL database was configured for Prisma, initialized with the
-committed migration, and populated with the illustrative reference data using
-the seed script. See the [database setup guide](../database-setup.md) for the
-connection configuration and setup commands.
-
-The database API integration test passed:
-
-```text
-npm run test:db -> Passed: 1 test
-```
-
-The test verified that course selections persist and that database operations
-are validated.
-
-![Database setup and passing integration test](./Carter-Screenshots/dbSetupAndTestVerification.png)
-
-## Readiness dashboard and navigation
-
-The readiness dashboard design adds target-skill lists, a suggested pathway,
-clipboard sharing, and sequential navigation through the setup pages. The
-integrated dashboard uses both course-mapped and self-reported experience
-skills, and preserves the database-backed itinerary. The pathway is
-illustrative, not a prerequisite sequence or validated readiness assessment.
+Sprint 2 database verification is recorded in
+[Carter's database evidence](../../sprint-2/individual-contributions/carter-database-evidence.md).
+Sprint 3 dashboard and navigation work is recorded in
+[Carter's Sprint 3 evidence](../../sprint-3/individual-contributions/carter-sprint-3-evidence.md).

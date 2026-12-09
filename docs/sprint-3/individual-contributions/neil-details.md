@@ -4,7 +4,7 @@
 
 **Rithik Neil Epuru**
 
-This file documents my individual contributions to [Issue #8](https://github.com/Reshicrom6/NinerSkillsQuest/issues/8), separate from the shared [assignment deliverables](../assignment-deliverables.md).
+This file documents my individual contributions to [Issue #8](https://github.com/Reshicrom6/NinerSkillsQuest/issues/8), separate from the shared [assignment deliverables](../../sprint-1/assignment-deliverables.md).
 
 ## Individual Implementation Evidence
 
@@ -57,7 +57,7 @@ Experience persistence was manually verified by creating a project, refreshing t
 
 ![Database persistence verification](./Neil-Screenshots/database-verification.png)
 
-See the [database setup guide](../database-setup.md) for configuration and setup instructions.
+See the [database setup guide](../../sprint-2/database-setup.md) for configuration and setup instructions.
 
 ## Sprint 3 Security Review
 

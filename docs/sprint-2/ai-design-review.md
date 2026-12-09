@@ -56,7 +56,7 @@ course rejection, retrieval after restarting the API, and removal using a
 temporary test student.
 
 The UML class and sequence diagrams are available as PlantUML sources and
-rendered SVGs in `docs/uml/`.
+rendered SVGs in `docs/sprint-2/uml/`.
 
 ## Remaining team decisions
 

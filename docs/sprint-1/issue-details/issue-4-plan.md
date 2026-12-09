@@ -26,7 +26,7 @@ Each skill recommendation is mapped to curated local demo data so the interface 
 
 1. **Planned — Recommendation data model and demo seed content** — define the recommendation structure, seed curated skill-to-course/resource mappings, and connect them to the existing shared skill IDs.
 2. **Planned — Missing-skill selection and empty states** — add a missing-skill selector or targeted view that shows relevant courses/resources for the selected skill, and explain when no recommendations are available.
-3. **Planned — Actionable UI and verification** — implement usable resource links, recommended course cards, accessible empty/error states, and validation for acceptance criteria; record actual outcomes in `docs/issue-4-test-results.md`.
+3. **Planned — Actionable UI and verification** — implement usable resource links, recommended course cards, accessible empty/error states, and validation for acceptance criteria; record actual outcomes in `docs/sprint-1/issue-details/issue-4-test-results.md`.
 
 ## Acceptance criteria for the complete feature
 

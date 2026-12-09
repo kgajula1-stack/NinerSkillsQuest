@@ -35,8 +35,8 @@ prevention, removal, derived skill display, and local persistence.
 
 Supporting documents:
 
-- [Issue #1 plan](../issue_details/issue-1-plan.md)
-- [Issue #1 test results](../issue_details/issue-1-test-results.md)
+- [Issue #1 plan](../issue-details/issue-1-plan.md)
+- [Issue #1 test results](../issue-details/issue-1-test-results.md)
 - [Issue #1](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/1)
 - [PR #20](https://github.com/kgajula1-stack/NinerSkillsQuest/pull/20)
 
@@ -49,8 +49,8 @@ displaying target skills, changing either selection, and persisting the goal.
 
 Supporting documents:
 
-- [Issue #2 plan](../issue_details/issue-2-plan.md)
-- [Issue #2 test results](../issue_details/issue-2-test-results.md)
+- [Issue #2 plan](../issue-details/issue-2-plan.md)
+- [Issue #2 test results](../issue-details/issue-2-test-results.md)
 - [Issue #2](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/2)
 
 ### Skill comparison
@@ -63,7 +63,7 @@ are not presented as proof that a student lacks those skills.
 
 Supporting documents:
 
-- [Issue #3 test results](../issue_details/issue-3-test-results.md)
+- [Issue #3 test results](../issue-details/issue-3-test-results.md)
 - [Issue #3](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/3)
 - [PR #21](https://github.com/kgajula1-stack/NinerSkillsQuest/pull/21)
 

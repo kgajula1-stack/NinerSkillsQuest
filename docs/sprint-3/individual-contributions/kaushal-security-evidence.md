@@ -12,13 +12,13 @@ intended for real student or sensitive information.
 | Component | Concern and classification | Cube dimensions | Evidence and impact | Mitigation, priority, and status |
 | --- | --- | --- | --- | --- |
 | Demo identity and API | **Observed weakness:** API requests use a fixed demo student rather than authenticated identities. | Confidentiality and integrity; storage, transmission, and processing; technology, policies/practices, and education/awareness. | [`server/api.mjs`](../../../server/api.mjs) defines `DEMO_STUDENT_ID` and uses it as the default API identity. People sharing the demo can access and modify the same student's data. | **High for hosted or multi-user use:** authenticate requests and enforce server-side ownership for each operation. The API currently binds to loopback and the UI warns users that data is shared; authenticated ownership is not implemented. Account persistence and isolation are represented by [#9](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/9) and [#17](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/17). |
-| Demo progress API | **Observed weakness:** progress requests validate the outer object and revision, but not the complete category-specific contents. | Integrity and availability; processing and storage; technology and policies/practices. | The `PUT /api/demo-progress/(goal\|progress)` handler in [`server/api.mjs`](../../../server/api.mjs) stores client-supplied JSON. Malformed or forged progress and rewards can corrupt shared demo state. Revision checks detect stale writes, and the request parser limits the accumulated string to 262,144 characters; this is not a byte-based limit. | **Medium for the local demo; high before hosted use:** validate category-specific data, derive rewards from validated facts, and enforce byte-based request limits. These controls are proposed, not implemented; the [backlog draft](../../sprint-3-backlog-issue-drafts.md) records the analysis. |
-| Prisma CLI/config dependencies | **Recorded supply-chain risk:** the dependency audit reported four high-severity affected package nodes. | Availability and integrity; processing and storage; technology and policies/practices. | The [audit report](../../dependency-audit-results.md) identifies `deepmerge-ts`, `effect`, `@prisma/config`, and `prisma`. The findings concern the CLI/config dependency chain; no exploit in the running API was demonstrated. | **High:** a reviewed Prisma major-version migration and a fresh audit are the documented mitigation. Compatible dependency updates removed the recorded moderate and critical findings; the four high findings remained in the recorded audit. [#26](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/26) closed the audit review. |
+| Demo progress API | **Observed weakness:** progress requests validate the outer object and revision, but not the complete category-specific contents. | Integrity and availability; processing and storage; technology and policies/practices. | The `PUT /api/demo-progress/(goal\|progress)` handler in [`server/api.mjs`](../../../server/api.mjs) stores client-supplied JSON. Malformed or forged progress and rewards can corrupt shared demo state. Revision checks detect stale writes, and the request parser limits the accumulated string to 262,144 characters; this is not a byte-based limit. | **Medium for the local demo; high before hosted use:** validate category-specific data, derive rewards from validated facts, and enforce byte-based request limits. These controls are proposed, not implemented; the [backlog draft](../backlog-issue-drafts.md) records the analysis. |
+| Prisma CLI/config dependencies | **Recorded supply-chain risk:** the dependency audit reported four high-severity affected package nodes. | Availability and integrity; processing and storage; technology and policies/practices. | The [audit report](../../sprint-2/dependency-audit-results.md) identifies `deepmerge-ts`, `effect`, `@prisma/config`, and `prisma`. The findings concern the CLI/config dependency chain; no exploit in the running API was demonstrated. | **High:** a reviewed Prisma major-version migration and a fresh audit are the documented mitigation. Compatible dependency updates removed the recorded moderate and critical findings; the four high findings remained in the recorded audit. [#26](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/26) closed the audit review. |
 
 These assessments distinguish observed behavior from potential consequences.
 Loopback binding and demo warnings reduce exposure but do not provide
 authentication or account isolation. The complete team analysis is in
-[Sprint 3 security analysis](../../sprint-3-security-analysis.md).
+[Sprint 3 security analysis](../security-analysis.md).
 
 ## Implementation and integration contributions
 
@@ -38,7 +38,7 @@ selections, career goals, and demo progress were preserved. The catalog API
 returned 113 courses, 5 roadmaps, 3 illustrative employers, and 164 active
 activities without `example.test` URLs. Four database integration tests
 passed against an isolated, migrated and seeded local database. See
-[Sprint 3 deliverables](../../sprint-3-deliverables.md).
+[Sprint 3 deliverables](../deliverables.md).
 
 | Check on commit `44369b0`, December 9, 2026 | Result |
 | --- | --- |
@@ -89,9 +89,9 @@ provides a synthetic PDF picker in Courses rather than the specified header
 drag-and-drop modal, fictional rather than named employers, and a Profile
 navigation link rather than claiming the exact avatar-menu design. Its
 privacy notice describes the shared demo rather than certifying FERPA
-compliance. See [transcript verification](../../issue-6-test-results.md),
-[privacy verification](../../issue-7-test-results.md), and
-[Sprint 3 deliverables](../../sprint-3-deliverables.md).
+compliance. See [transcript verification](../../sprint-2/issue-details/issue-6-test-results.md),
+[privacy verification](../../sprint-2/issue-details/issue-7-test-results.md), and
+[Sprint 3 deliverables](../deliverables.md).
 
 ## Issue and Scrum checklist verification
 
@@ -124,7 +124,7 @@ inactive flags rather than deleting stale recommendations, and kept the
 fixed-student identity explicit rather than presenting it as authentication.
 Catalog reconciliation and safe persistence were addressed through database
 backup, migration, seed checks, and regression testing. The playtest and
-recorded follow-up are in [playtest feedback](../../playtest-feedback-2026-12-07.md).
+recorded follow-up are in [playtest feedback](../playtest-feedback-2026-12-07.md).
 
 The sprint demonstrated the value of integrating branches, testing against
 real database behavior, and checking the running application as well as the

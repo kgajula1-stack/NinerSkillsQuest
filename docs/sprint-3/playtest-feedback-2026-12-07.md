@@ -84,7 +84,7 @@ use real or sensitive student information.
 No GitHub issues were created from this playtest. Existing account-persistence
 and itinerary-completion issues were not duplicated. The available GitHub
 integration was read-only; proposed copy-ready issues are in
-[Sprint 3 backlog issue drafts](./sprint-3-backlog-issue-drafts.md).
+[Sprint 3 backlog issue drafts](./backlog-issue-drafts.md).
 
 ## Test limitations
 
