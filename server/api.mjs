@@ -17,16 +17,18 @@ function sendJson(response, status, body) {
 }
 
 async function readJson(request) {
-  let body = "";
+  const chunks = [];
+  let bytes = 0;
   for await (const chunk of request) {
-    body += chunk;
-    if (body.length > 262144) {
+    bytes += chunk.length;
+    if (bytes > 262144) {
       const error = new Error("Request body is too large.");
       error.status = 413;
       throw error;
     }
+    chunks.push(chunk);
   }
-  return body ? JSON.parse(body) : {};
+  return bytes ? JSON.parse(Buffer.concat(chunks, bytes).toString("utf8")) : {};
 }
 
 function validateExperience(body) {

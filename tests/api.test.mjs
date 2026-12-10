@@ -1,6 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { createApiServer } from "../server/api.mjs";
 
+it("rejects oversized UTF-8 progress before writing to the database", async () => {
+  let writes = 0;
+  const prismaClient = { demoProgress: { create: async () => { writes += 1; } } };
+  const server = createApiServer({ prismaClient });
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  try {
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/api/demo-progress/progress`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ data: { value: "é".repeat(140_000) }, revision: 0 }),
+    });
+    expect(response.status).toBe(413);
+    expect(writes).toBe(0);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
 describe("catalog API", () => {
   it("serves catalog, roadmap, employer, and recommendation data from Prisma", async () => {
     let recommendationQuery;

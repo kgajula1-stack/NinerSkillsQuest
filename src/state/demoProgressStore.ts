@@ -183,11 +183,6 @@ export class DemoProgressStore {
       this.notify();
       return false;
     }
-    if (this.getQuestProgress(questId).awardedAt) {
-      this.feedbackMessage = "Evidence cannot be changed after this quest reward is recorded.";
-      this.notify();
-      return false;
-    }
     const value = evidenceUrl.trim();
     if (!value) {
       this.feedbackMessage = "Enter a GitHub repository URL.";

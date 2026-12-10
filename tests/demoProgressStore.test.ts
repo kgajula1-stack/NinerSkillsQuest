@@ -93,12 +93,15 @@ describe("demo progress store", () => {
     expect(store.submitEvidence(quest.id, "https://github.com/student/old-project")).toBe(true);
     expect(store.submitEvidence(quest.id, "https://github.com/student/project.git")).toBe(true);
     expect(store.awardQuest(quest.id)).toBe("awarded");
+    const awardedAt = store.getState().quests[quest.id].awardedAt;
+    expect(awardedAt).not.toBeNull();
+    expect(store.submitEvidence(quest.id, "https://github.com/student/replacement")).toBe(true);
     expect(store.awardQuest(quest.id)).toBe("already-awarded");
     expect(store.getRewardedSkillIds()).toEqual([quest.skillId]);
 
     const restored = new DemoProgressStore(storage, projectQuests);
-    expect(restored.getState().quests[quest.id].awardedAt).not.toBeNull();
-    expect(restored.getState().quests[quest.id].evidenceUrl).toBe("https://github.com/student/project");
+    expect(restored.getState().quests[quest.id].awardedAt).toBe(awardedAt);
+    expect(restored.getState().quests[quest.id].evidenceUrl).toBe("https://github.com/student/replacement");
     expect(restored.getRewardedSkillIds()).toEqual([quest.skillId]);
   });
 

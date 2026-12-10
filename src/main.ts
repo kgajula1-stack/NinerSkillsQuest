@@ -1481,7 +1481,6 @@ function render(focusTarget?: string): void {
                       name="evidenceUrl"
                       placeholder="https://github.com/owner/repository"
                       value="${escapeHtml(selectedQuestProgress.evidenceUrl ?? "")}"
-                      ${selectedQuestProgress.awardedAt ? "disabled" : ""}
                       aria-describedby="quest-evidence-help"
                     />
                     <p id="quest-evidence-help" class="field-help">Only an HTTPS github.com owner/repository URL is accepted. A valid link is submitted, not verified evidence of skill.</p>
@@ -1490,7 +1489,6 @@ function render(focusTarget?: string): void {
                     class="button button-secondary"
                     type="submit"
                     data-focus-target="quest-evidence-submit"
-                    ${selectedQuestProgress.awardedAt ? "disabled" : ""}
                   >${selectedQuestProgress.evidenceUrl ? "Replace evidence link" : "Submit evidence"}</button>
                   ${selectedQuestProgress.evidenceUrl
                     ? `<p class="verification-status">Submitted · Unverified · <a href="${escapeHtml(selectedQuestProgress.evidenceUrl)}" target="_blank" rel="noreferrer">Open submitted repository</a></p>`
