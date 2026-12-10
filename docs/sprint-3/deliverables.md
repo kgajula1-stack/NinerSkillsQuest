@@ -4,7 +4,7 @@
 
 This report records implementation and verification visible in the repository
 and local development database. Issue and project-board details below are a
-documented snapshot; no historical burndown is claimed. Sprint 3 integration
+documented snapshot with an issue-count burndown. Sprint 3 integration
 was committed and merged into `main` through PR #46.
 
 ## 1. McCumber's Cube security analysis
@@ -114,22 +114,26 @@ The earlier verification was performed on `database_setup` at `d80ee0a`.
 Sprint 3 commits and merged PRs provide individual contribution evidence;
 see [Kaushal's Sprint 3 evidence](./individual-contributions/kaushal-security-evidence.md),
 [Carter's contribution details](./individual-contributions/carter-sprint-3-evidence.md),
+[Jed's Sprint 3 evidence](./individual-contributions/jed-sprint-3-evidence.md),
 and [Neil's contribution details](./individual-contributions/neil-details.md).
 No teammate review or acceptance-criteria sign-off is claimed here.
 
 ## 3. Sprint backlog and project-board snapshot
 
 The [GitHub Project board](https://github.com/users/kgajula1-stack/projects/2)
-shows five items in **In Progress**, zero in **Todo**, and 19 in **Done**.
-The five open repository issues match the five In Progress cards.
+shows five items in **In Progress**, two in **Todo**, and 19 in **Done**.
+The Todo cards are the new security follow-ups. The burndown uses the earlier
+November 25–December 9 observation window.
 
 | Open issue | Backlog item | Assignee | Verification and remaining work |
 | --- | --- | --- | --- |
+| [#47](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/47) | Validate saved demo progress at the API boundary | Unassigned | Todo. Medium priority for the local demo and high before multi-user use. |
+| [#48](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/48) | Remediate Prisma CLI dependency audit findings | Unassigned | Todo. High priority. Track remediation separately from the completed audit review in #26. |
 | [#9](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/9) | PBI: Save and reopen a personalized career itinerary | Reshicrom6 | The itinerary and completion count survived refresh for a temporary student on the local PostgreSQL test database. Carryover: verify authenticated account persistence and cross-account isolation. |
 | [#11](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/11) | PBI: Submit a GitHub project link as quest evidence | Unassigned | Browser checks on `0ffa800` verified URL validation, submission, replacement before reward claim, and persistence after refresh with Submitted · Unverified status. Post-reward replacement remains an open acceptance decision. |
 | [#17](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/17) | PBI: View profile badges and updated skill progress | Unassigned | Carryover: verify that XP, badges, and qualifying skill progress survive refresh for an authenticated student and stay isolated when another student signs in. The demo uses one shared identity. |
-| [#27](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/27) | Reconcile demo catalog and recommendation links with sourced data | Unassigned | On `0ffa800`, the local test API returned 113 courses and 164 activities with no placeholder activity URLs. The ITSC 2214 and Java tutorial links resolved. The catalog-only seed regression passed. The original playtest environment remains unconfirmed. |
-| [#28](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/28) | Verify and prevent activity-count grammar regressions | Unassigned | On `0ffa800`, both views displayed correct wording for zero, one, and two activities, with the completion count retained across reload. Focused regression coverage and original build reconciliation remain open. |
+| [#27](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/27) | Reconcile demo catalog and recommendation links with sourced data | Unassigned | On `0ffa800`, the local test API returned 113 courses and 164 activities with no placeholder activity URLs. The ITSC 2214 and Java tutorial links resolved. The catalog-only seed regression passed in earlier verification. The merged [integration test](../../tests/apiDatabase.integration.mjs) also checks itinerary preservation across seed reruns. The original playtest environment remains unconfirmed. |
+| [#28](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/28) | Verify and prevent activity-count grammar regressions | Unassigned | On `0ffa800`, both views displayed correct wording for zero, one, and two activities, with the completion count retained across reload. Merged [regression tests](../../tests/itinerarySummary.test.ts) cover zero, one, and multiple saved activities in both views. The original playtest build remains unconfirmed. |
 
 Issues #10, #12–#16, #18, #19, and #26 are in Done. [#26](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/26)
 closed the audit review. The last recorded audit still lists four high-severity
@@ -138,13 +142,10 @@ findings pending separate Prisma upgrade work.
 
 ### Burndown and estimation
 
-A historical burndown cannot be reconstructed from available evidence: sprint
-start/end dates, initial planned story points, daily remaining points, and
-individual work estimates were not available. The documented snapshot is
-five open issues, not five story points. Treating issue count as story points or
-inventing a time series would be misleading. The team should record a baseline,
-remaining estimate, and date at each future check-in before submitting an
-actual burndown chart.
+The [Sprint 3 burndown](./burndown.md) uses daily open issue counts from GitHub
+Project Insights for November 25 through December 9. On December 7, nine issues
+closed and two were added, bringing the open count from 12 to five. Official
+sprint dates and planned story points were unavailable.
 
 ## 4. Engineering decisions, challenges, and reflection
 
@@ -161,8 +162,6 @@ actual burndown chart.
 - The initial playtest found stale reference data and placeholder links in the
   then-running local database. The local seed was subsequently run and the API
   confirmed the expanded catalog and no `example.test` recommendation URLs.
-- GitHub write operations and project-board updates were unavailable, and
-  historical sprint data needed for an honest burndown was not present.
 
 ### Reflection
 
@@ -179,8 +178,8 @@ reconstructed at sprint end.
 ### Next steps
 
 1. Have a teammate review this analysis and the user-story acceptance criteria.
-2. Add the progress-validation and isolated-playtest drafts to the GitHub
-   backlog if the team approves them.
+2. Confirm owners for security follow-ups #47 and #48. Review the isolated
+   playtest draft for a future sprint.
 3. Rerun the integration suite against the dedicated test database after
    migration or Prisma-major-upgrade work.
 4. Keep #9 and #17 open until authenticated per-user access and isolation are
@@ -188,7 +187,7 @@ reconstructed at sprint end.
 5. Review a Prisma upgrade plan for the residual findings from #26 and rerun the dependency
    audit and database tests.
 6. Record sprint dates, points, ownership, and daily remaining work in the
-   project board so a real burndown can be produced.
+   project board to support future story-point burndowns.
 
 ## AI assistance
 

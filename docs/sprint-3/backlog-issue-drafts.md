@@ -1,12 +1,23 @@
 # Sprint 3 Backlog Issue Drafts
 
-These are copy-ready proposals based on the playtest and security analysis.
-They are **not GitHub issues**: the available GitHub integration can read
-issues but cannot create or edit issues or project-board items. No new issue
-number, assignment, estimate, or board status is claimed.
+## Prisma dependency remediation
 
-Existing issues #9 and #17 already cover account persistence/isolation, and
-#26 tracks dependency audit findings. Do not create duplicates for those.
+**Suggested priority:** High. **Owner:** Pending team assignment.
+
+[#26](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/26) closed the
+audit review. The last recorded audit lists four high-severity findings in the
+Prisma CLI/config dependency chain. Track remediation separately from the audit.
+
+- [ ] Rerun the dependency audit and record which findings still apply.
+- [ ] Review a compatible Prisma upgrade or mitigation and verify it on the
+  dedicated PostgreSQL test database before integrating it.
+- [ ] Rerun client generation, the database integration suite, lint, and build.
+      Record remaining findings and their disposition.
+
+The proposed progress validation and Prisma remediation work is tracked in
+[#47](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/47) and
+[#48](https://github.com/kgajula1-stack/NinerSkillsQuest/issues/48). Account
+isolation remains tracked in #9 and #17. The remaining drafts are proposals.
 
 ## Draft 1 — Validate demo progress snapshots at the API boundary
 
